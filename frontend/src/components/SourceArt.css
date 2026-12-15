@@ -1,0 +1,45 @@
+.source-art {
+  display: block;
+  flex: none;
+  overflow: visible;
+  pointer-events: none;
+}
+.source-art-back,
+.source-art-middle,
+.source-art-front {
+  transform-origin: 56px 66px;
+}
+.source-art-back {
+  transform: rotate(-22deg);
+  filter: drop-shadow(0 2px 3px #1618212b);
+}
+.source-art-middle {
+  transform: rotate(-8deg);
+  filter: drop-shadow(-1px 2px 2px #25201c49);
+}
+.source-art-front {
+  transform: rotate(8deg);
+  filter: drop-shadow(-1px 2px 2px #60220642) drop-shadow(0 4px 5px #b33a0829);
+}
+.source-art-fold {
+  filter: drop-shadow(-1px 2px 1.5px #a5310073);
+}
+.source-art-glyph {
+  filter: drop-shadow(0 1px 1px #b935073d);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .source-art-back,
+  .source-art-middle,
+  .source-art-front {
+    transition: transform 320ms cubic-bezier(0.23, 1.32, 0.39, 1);
+  }
+  .drop:is(:hover, .over) .source-art-back {
+    transform: translate(-1px, -1px) rotate(-29deg);
+  }
+  .drop:is(:hover, .over) .source-art-middle {
+    transform: translateY(-4px) rotate(-10deg);
+  }
+  .drop:is(:hover, .over) .source-art-front {
+    transform: translate(2px, -4px) rotate(12deg);
+  }
+}

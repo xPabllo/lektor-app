@@ -38,7 +38,7 @@
   min-height: 200px;
   height: auto;
   display: block;
-  background: #101018;
+  background: var(--cover);
   border: 0;
   border-radius: 12px;
 }
@@ -50,7 +50,7 @@
 }
 .caption p {
   font-size: 19px;
-  font-weight: 750;
+  font-weight: 580;
   line-height: 1.55;
 }
 .caption small,
@@ -72,7 +72,7 @@
 }
 .controls label {
   display: block;
-  font-weight: 700;
+  font-weight: 550;
 }
 .controls output {
   float: right;
@@ -109,7 +109,7 @@
   margin: 0;
 }
 .duck input:checked {
-  background: #6142e8;
+  background: var(--brand);
 }
 .duck input::after {
   display: block;

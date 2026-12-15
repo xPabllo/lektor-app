@@ -1,0 +1,109 @@
+.track-player {
+  container-type: inline-size;
+  width: 100%;
+  min-width: 0;
+  color: var(--ink);
+}
+.track-player audio {
+  display: none;
+}
+.track-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(10px, 3cqi, 22px);
+}
+.track-player .track-toggle {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: none;
+  border-radius: 50%;
+  background: var(--brand, #ff702e);
+  color: #221206;
+  cursor: pointer;
+  padding: 0;
+}
+.track-toggle .lucide-play {
+  margin-left: 2px;
+}
+.track-player .track-toggle:hover {
+  background: color-mix(in srgb, var(--brand, #ff702e) 88%, white);
+}
+.track-player .track-toggle:focus-visible,
+.track-timeline:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+.track-timeline {
+  position: relative;
+  height: 44px;
+  border-radius: 4px;
+  color: color-mix(in srgb, var(--muted) 65%, var(--line));
+}
+.track-timeline svg,
+.track-timeline input[type="range"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.track-timeline input[type="range"] {
+  appearance: none;
+  opacity: 0;
+  cursor: pointer;
+}
+.track-timeline input:disabled {
+  cursor: default;
+}
+@media (forced-colors: none) {
+  .track-timeline input::-webkit-slider-thumb {
+    appearance: none;
+    width: 1px;
+    height: 44px;
+  }
+  .track-timeline input::-moz-range-thumb {
+    width: 1px;
+    height: 44px;
+  }
+}
+.track-clock {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.track-clock b {
+  color: var(--ink);
+}
+@container (max-width: 390px) {
+  .track-player .track-toggle {
+    width: 44px;
+    height: 44px;
+  }
+  .track-clock {
+    flex-direction: column;
+    gap: 0;
+    font-size: 12px;
+  }
+  .track-clock > span {
+    display: none;
+  }
+}
+@media (forced-colors: active) {
+  .track-timeline svg {
+    display: none;
+  }
+  .track-timeline input[type="range"] {
+    appearance: auto;
+    opacity: 1;
+  }
+}

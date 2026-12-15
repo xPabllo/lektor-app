@@ -4,13 +4,13 @@
 
 - Aplikacja ma własne repozytorium i środowisko w katalogu `lektor-app`. Zalecamy Pythona 3.12 ze względu na dostępność bibliotek audio. Skrypty używają uv lub standardowego venv.
 - Frontend wywołuje względne adresy `/api`. Proxy Vite przekazuje ruch do Uvicorna na 127.0.0.1. Oba serwery działają lokalnie.
-- Manrope jest instalowany z npm i serwowany lokalnie. Układ ma jeden aktywny krok, aby na małym ekranie pozostało miejsce na edycję i odsłuch.
+- Krój pisma jest instalowany z npm i serwowany lokalnie. Układ ma jeden aktywny krok, aby na małym ekranie pozostało miejsce na edycję i odsłuch.
 
 ## 1. Dźwięk i transkrypcja
 
 - Jedna kolejka w pamięci, jeden wątek roboczy. Dzięki temu równoległe zadania nie ładują kilku dużych modeli jednocześnie. Pliki statusu i segmentów są podmieniane atomowo. Po restarcie użytkownik widzi informację o przerwanym etapie.
 - Oryginalna nazwa służy wyłącznie do wyświetlania. Na dysku używamy losowego UUID, kontrolowanych nazw i listy dozwolonych formatów. FFmpeg dekoduje wskazany format i przygotowuje PCM 16 kHz mono. Do Whispera trafia tablica próbek, co unika powtórnego dekodowania w PyAV.
-- CUDA w nagłówku oznacza wykryte urządzenie. Jeśli brakuje bibliotek wykonawczych, Whisper ponawia operację na CPU z int8. Model jest ładowany leniwie. Postęp STT wynika z czasu końca rozpoznanych segmentów, ponieważ ich liczba nie jest znana przed analizą.
+- CUDA pod panelem oznacza wykryte urządzenie. Jeśli brakuje bibliotek wykonawczych, Whisper ponawia operację na CPU z int8. Model jest ładowany leniwie. Postęp STT wynika z czasu końca rozpoznanych segmentów, ponieważ ich liczba nie jest znana przed analizą.
 - Próbkę angielską wygenerowano głosem Jenny z Edge TTS. SRT używa UTF-8 i zaokrągla czas do milisekundy przed podziałem na jednostki.
 
 ## 2. Korekta i tłumaczenie
@@ -39,7 +39,7 @@
 
 - Vite może wystartować przed Uvicornem. Interfejs ponawia kontrolę gotowości oraz pojedyncze nieudane odczyty statusu. Kod startowy pozostaje wspólny dla obu systemów, żeby wystarczyła jedna komenda.
 - Na Windows używamy standardowego modułu venv do utworzenia środowiska również wtedy, gdy uv dostarcza interpreter. W ten sposób omijamy kłopot z zapisem zasobów PE w ścieżkach Windows. Opcjonalny pakiet cuBLAS można doinstalować tylko na stanowiskach z NVIDIA.
-- Na małych ekranach numery ukończonych etapów pozostają widoczne. Motyw wynika z preferencji systemu. Testy API zapisują dane w tymczasowych katalogach niezależnych od zadań użytkownika.
+- Na małych ekranach użytkownik otwiera listę etapów z górnej belki. Domyślny motyw wynika z preferencji systemu. Testy API zapisują dane w tymczasowych katalogach niezależnych od zadań użytkownika.
 
 ## 6. Funkcje dodatkowe
 
@@ -58,3 +58,10 @@
 - Odczyt napisów, tłumaczenie i synteza działają kolejno jako jedno zadanie. Wspólny pasek pokazuje postęp, edycja pozostaje zablokowana do zakończenia pracy. Anulowanie zatrzymuje zadanie w najbliższym punkcie kontroli, np. po zakończeniu bieżącego żądania lub segmentu. Gotowe etapy są zapisywane lokalnie.
 - Koniec ostatniego napisu określa długość projektu z linku. Przy dobieraniu tempa ostatniej wypowiedzi nie zakładamy dodatkowej sekundy ciszy po napisie. Zbyt długie zdanie może wystawać poza koniec filmu. Przy naturalnym końcu filmu odtwarzacz pozwala dokończyć ostatnie słowo, jeśli do końca wypowiedzi pozostała najwyżej sekunda. Pauza nadal natychmiast zatrzymuje głos. Eksport MP3 z linku zachowuje całą końcówkę głosu. Brak oryginalnego nagrania wyklucza miks, odsłuch źródła w tabeli, klonowanie i rozpoznawanie mówców.
 - Wklejenie linku lub zatwierdzenie formularza inicjuje Web Audio w czasie gestu użytkownika. Po syntezie odtwarzacz przejmuje przygotowany kontekst. Gdy przeglądarka zablokuje autostart lub użytkownik odświeży stronę, odtwarzanie można rozpocząć jednym przyciskiem.
+
+## 8. Wygląd studia i ruch
+
+- Ciemny nagłówek, wspólna nawigacja i ten sam układ panelu roboczego łączą etapy od wyboru źródła po odsłuch. Pomarańczowy kolor wskazuje bieżący etap, wybraną zakładkę, postęp i główne działanie. Lokalny pakiet Geist zawiera polskie znaki.
+- Fala to siatka punktów rysowana na Canvas 2D. Ruch kursora odkształca jej powierzchnię, a podczas pracy serwera animacja przyspiesza. Wartość procentowa na pasku pochodzi z bieżącego zadania.
+- Podczas odsłuchu lokalnej próbki lub gotowego MP3 odtwarzacz odczytuje szczyty amplitudy z 1024 części nagrania. Po zdekodowaniu próbek dźwiękowych na wykresie widać przebieg całego nagrania, a poziom bieżącego fragmentu steruje falą w nagłówku. Ograniczenia 8 MiB i 180 sekund dotyczą dodatkowego dekodowania do wizualizacji. Podstawowy odtwarzacz korzysta z elementu audio.
+- Rysowanie zatrzymuje się po przewinięciu nagłówka poza ekran, ukryciu karty lub wyłączeniu ruchu. Preferencje wyglądu są zapisywane lokalnie. Systemowe ograniczenie ruchu ma pierwszeństwo.

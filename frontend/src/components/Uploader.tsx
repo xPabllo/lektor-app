@@ -6,10 +6,9 @@ import {
   FileAudio2,
   Cpu,
   Languages,
-  LockKeyhole,
   X,
   ChevronDown,
-  Play,
+  CirclePlay,
   Youtube,
   Link2,
   Captions,
@@ -17,40 +16,9 @@ import {
 import { api, type Health, languages, json } from "../api/client";
 import { youtubeId } from "../sync/youtubeId";
 import "./Uploader.css";
-
-function Wave({ video = false }: { video?: boolean }) {
-  return (
-    <div aria-hidden className="wave">
-      <div>
-        {Array.from({ length: 89 }, (_, i) => {
-          const d = Math.abs(44 - i);
-          const peak =
-            Math.exp(-Math.pow((d - 12) / 9, 2)) +
-            0.4 * Math.exp(-Math.pow((d - 28) / 6, 2));
-          return (
-            <i
-              key={i}
-              style={{
-                height:
-                  4 +
-                  peak * (17 + Math.pow(Math.cos(i * 1.63 + 0.8), 2) * 51) +
-                  Math.sin(i * 12) ** 2 * 6,
-                opacity: 1 - d / 50,
-              }}
-            />
-          );
-        })}
-      </div>
-      <span>
-        {video ? (
-          <Youtube size={39} />
-        ) : (
-          <AudioLines size={35} strokeWidth={2.35} />
-        )}
-      </span>
-    </div>
-  );
-}
+import { SourceArt } from "./SourceArt";
+import { StudioStatus } from "./Header";
+import { TrackPlayer } from "./TrackPlayer";
 
 export function Uploader({
   health,
@@ -196,44 +164,44 @@ export function Uploader({
 
   return (
     <>
-      <div className="title">
-        <div>
-          <h1>Wybierz źródło</h1>
-          <p>Dodaj nagranie lub wklej link do filmu z napisami.</p>
-        </div>
-        {!video && (
-          <button
-            className="secondary example"
-            onClick={example}
-            disabled={sending}
+      <div className="panel upload" data-source={video ? "video" : "audio"}>
+        <div className="source-row">
+          <div
+            className="source-options"
+            role="group"
+            aria-label="Źródło nagrania"
           >
-            <Play size={16} /> Użyj przykładu
-          </button>
-        )}
-      </div>
-      <div className="panel upload">
-        <div
-          className="source-options"
-          role="group"
-          aria-label="Źródło nagrania"
-        >
-          <button
-            aria-pressed={!video}
-            onClick={() => selectSource(false)}
-            disabled={sending}
-          >
-            <FileAudio2 size={19} /> Plik audio
-          </button>
-          <button
-            aria-pressed={video}
-            onClick={() => selectSource(true)}
-            disabled={sending}
-          >
-            <Youtube size={22} /> Link YouTube
-          </button>
+            <button
+              aria-pressed={!video}
+              onClick={() => selectSource(false)}
+              disabled={sending}
+            >
+              <AudioLines size={19} /> Plik audio
+            </button>
+            <button
+              aria-pressed={video}
+              onClick={() => selectSource(true)}
+              disabled={sending}
+            >
+              <Youtube size={22} /> Link YouTube
+            </button>
+          </div>
+          {!video && (
+            <button
+              type="button"
+              className="example"
+              title="Użyj przykładu"
+              aria-label="Użyj przykładu"
+              onClick={example}
+              disabled={sending}
+            >
+              <CirclePlay size={17} /> Użyj przykładu
+            </button>
+          )}
         </div>
         {video ? (
           <form
+            className="source-pane"
             noValidate
             onSubmit={(e) => {
               e.preventDefault();
@@ -241,13 +209,12 @@ export function Uploader({
             }}
           >
             <div className="drop video-source">
-              <Wave video />
+              <SourceArt video />
               <h2>
                 <label htmlFor="video-url">Wklej link do filmu</label>
               </h2>
               <p>
-                Po wklejeniu linku automatycznie przetłumaczymy napisy i
-                wygenerujemy polskiego lektora.
+                Automatycznie przetłumaczymy napisy i wygenerujemy polski głos.
               </p>
               <div className="video-entry">
                 <div>
@@ -289,20 +256,20 @@ export function Uploader({
               </div>
             </div>
             {error && <p role="alert">{error}</p>}
-            <div className="actions video-notes">
-              <small>
-                <Captions size={17} /> Film musi mieć dostępne napisy.
-              </small>
-              <small>
-                <LockKeyhole size={15} /> Tłumaczenie i synteza głosu odbywają
-                się lokalnie
-              </small>
+            <div className="video-notes">
+              <Captions size={18} />
+              <span>
+                Film musi mieć publiczne napisy. Mogą być dodane przez autora
+                lub wygenerowane przez YouTube.
+              </span>
             </div>
           </form>
         ) : (
-          <>
+          <div className="source-pane">
             <div
-              className={"drop" + (drag ? " over" : "")}
+              className={
+                "drop" + (file ? " loaded" : " empty") + (drag ? " over" : "")
+              }
               onDragOver={(e) => {
                 e.preventDefault();
                 setDrag(true);
@@ -326,37 +293,50 @@ export function Uploader({
               />
               {file ? (
                 <>
-                  <FileAudio2 size={40} color="var(--accent)" />
-                  <h2>{file.name}</h2>
-                  <audio controls src={preview} />
-                  <button
-                    className="link"
-                    disabled={sending}
-                    onClick={() => setFile(undefined)}
-                  >
-                    <X size={15} />
-                    Usuń plik
-                  </button>
+                  <div className="file-title">
+                    <FileAudio2 size={21} />
+                    <h2>{file.name}</h2>
+                    <small>
+                      {(file.size / (1024 * 1024)).toLocaleString("pl-PL", {
+                        maximumFractionDigits: 2,
+                      })}{" "}
+                      MB
+                    </small>
+                    <button
+                      className="icon"
+                      title="Usuń plik"
+                      aria-label="Usuń plik"
+                      disabled={sending}
+                      onClick={() => setFile(undefined)}
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                  {preview && <TrackPlayer src={preview} />}
                 </>
               ) : (
                 <>
-                  <Wave />
-                  <h2>Przeciągnij lub wklej plik audio</h2>
+                  <SourceArt />
+                  <h2>
+                    {drag
+                      ? "Upuść plik tutaj"
+                      : "Przeciągnij lub wklej plik audio"}
+                  </h2>
                   <p>
-                    MP3, WAV, M4A lub OGG <span>•</span> do 200 MB
+                    MP3, WAV, M4A lub OGG <span>·</span> do 200 MB
                   </p>
                   <button
-                    className="primary"
+                    className="secondary browse"
+                    disabled={sending}
                     onClick={() => input.current?.click()}
                   >
-                    <Upload size={18} />
-                    Wybierz plik
+                    <Upload size={16} /> Wybierz plik
                   </button>
                 </>
               )}
             </div>
             {error && <p role="alert">{error}</p>}
-            <div className="fields">
+            <div className="fields source-fields">
               <label>
                 <span>
                   <Languages />
@@ -401,12 +381,7 @@ export function Uploader({
                   <ChevronDown />
                 </div>
               </label>
-            </div>
-            <div className="actions">
-              <small>
-                <LockKeyhole size={15} />
-                Transkrypcja odbywa się lokalnie
-              </small>
+
               <button
                 disabled={!health?.ffmpeg || !file || sending}
                 className="primary"
@@ -416,9 +391,10 @@ export function Uploader({
                 <ArrowRight size={18} />
               </button>
             </div>
-          </>
+          </div>
         )}
       </div>
+      <StudioStatus health={health} video={video} />
     </>
   );
 }

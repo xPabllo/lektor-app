@@ -1,4 +1,5 @@
 import { Youtube, Download, FileMusic, FileText, Captions } from "lucide-react";
+import { TrackPlayer } from "./TrackPlayer";
 import type { Segment } from "../api/client";
 
 const outputs = [
@@ -25,7 +26,7 @@ export function Downloads({
   return (
     <section className="panel downloads">
       <h2>Odsłuchaj lektora</h2>
-      <audio controls src={url + "dub.mp3"} />
+      <TrackPlayer src={url + "dub.mp3"} />
       {!!overflow && (
         <p role="alert">
           Liczba zbyt długich zdań: {overflow}. Mogą się nakładać lub zostać

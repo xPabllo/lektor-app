@@ -42,3 +42,10 @@ Próbka z lektorem i film demonstracyjny miały niezależną treść. Test spraw
 - Dla DeepL i OpenAI użyto atrap odpowiedzi SDK. Nie wykonano płatnych żądań.
 - Dla Coqui sprawdzono przygotowanie próbki i przepływ przez mały model testowy. Ocena podobieństwa barwy głosu wymaga właściwych wag XTTS-v2.
 - Na Linux x64 i macOS z Apple Silicon sprawdzono rozwiązywanie zależności. Testy aplikacji w przeglądarce wykonano na Windows.
+
+## Studio i animacja
+
+- W Chrome sprawdzono formularze przy szerokościach 320–1920 px, powrót do wcześniejszego etapu z menu na małym ekranie, pomoc, ręczną zmianę motywu oraz zapamiętanie go po odświeżeniu.
+- Po wyłączeniu animacji i przy systemowym ograniczeniu ruchu kolejne odczyty obrazu Canvas były identyczne. Po wznowieniu animacji obraz się zmieniał.
+- Przewijanie na wykresie pliku demonstracyjnego działało myszą i z klawiatury. Wskazanie 65% czasu wybrało 13,435 s przy długości 20,664 s. Zweryfikowano również zatrzymywanie dźwięku po wyjściu z odtwarzacza.
+- Powtórzono oba scenariusze w przeglądarce. Próbka MP3 przeszła przez transkrypcję, korektę, tłumaczenie i syntezę do pięciu plików. Wklejenie linku uruchomiło jedno zadanie, automatyczny start lektora i cztery eksporty. Po odświeżeniu strony zadziałał ręczny start odtwarzacza.

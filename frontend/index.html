@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#6544ed" />
+    <meta name="theme-color" content="#101011" />
+    <link rel="icon" type="image/svg+xml" href="/mark.svg" />
+    <script>
+      try {
+        const theme = localStorage.getItem("lektor-theme");
+        if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
     <title>AI Lektor · Studio nagrań</title>
   </head>
   <body>

@@ -25,7 +25,7 @@ Do instalacji i pierwszego pobrania modeli potrzebujesz internetu. Po pobraniu m
    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\dev.ps1
    ```
 
-4. Poczekaj na uruchomienie Uvicorna i Vite. Otwórz [AI Lektor](http://localhost:5173). W prawym górnym rogu sprawdź stan FFmpeg i CUDA. **Ctrl+C** w oknie terminala kończy oba procesy. Serwery korzystają z portów 8000 i 5173.
+4. Poczekaj na uruchomienie Uvicorna i Vite. Otwórz [AI Lektor](http://localhost:5173). Pod panelem sprawdź stan FFmpeg i CUDA. Jeśli GPU jest niedostępne, zobaczysz oznaczenie CPU. **Ctrl+C** w oknie terminala kończy oba procesy. Serwery korzystają z portów 8000 i 5173.
 5. Przy pierwszym starcie skrypt tworzy `.venv`, instaluje pakiety Pythona i wykonuje `npm ci`. Kolejne uruchomienia sprawdzają zmiany w listach zależności. Nie trzeba aktywować środowiska. Przygotowany komputer może użyć flagi `--skip-install` po nazwie skryptu.
 
 Jeśli masz kartę NVIDIA, Whisper próbuje użyć CUDA i float16. Brak bibliotek GPU powoduje ponowienie na CPU z int8. W Windows z uv przy brakującej bibliotece cuBLAS można wykonać poniższą komendę po instalacji projektu i ponownie uruchomić serwer.
@@ -37,6 +37,13 @@ uv pip install --python .venv\Scripts\python.exe nvidia-cublas-cu12
 ## Linux i macOS
 
 Zainstaluj te same narzędzia. FFmpeg jest dostępny m.in. przez `sudo apt install ffmpeg` na Ubuntu lub `brew install ffmpeg` w macOS. W katalogu projektu wykonaj `bash scripts/dev.sh`. Skrypt obsługuje uv i standardowy Python z modułem venv. Na macOS zalecany jest Apple Silicon. Na komputerach Mac z procesorem Intel przeszkodą jest brak odpowiednich pakietów PyTorch dla użytej wersji NLLB.
+
+## Wygląd i odsłuch
+
+- Kroki projektu znajdziesz na górnym pasku. Na węższych ekranach kliknij nazwę bieżącego kroku, aby rozwinąć listę.
+- Przycisk ze słońcem lub księżycem otwiera **Wygląd i animacje**. Wybierz motyw systemowy, jasny lub ciemny. Możesz wyłączyć animację fali. Aplikacja zapamięta ustawienia w przeglądarce i uwzględni systemowe ograniczenie ruchu.
+- Wybierz **Użyj przykładu**, a potem **Odtwórz nagranie**. Przeciągnij wskaźnik po osi czasu. Po zaznaczeniu suwaka strzałki przesuwają odtwarzanie o sekundę, a z klawiszem Shift o pięć sekund. Przyciski Home i End przenoszą na początek i koniec.
+- Dla nagrań do 3 minut i 8 MiB przeglądarka próbuje narysować wykres dźwięku. Fala w nagłówku reaguje wtedy na poziom odtwarzanego sygnału. Przy dłuższych lub większych plikach oraz w razie braku dekodera odtwarzacz korzysta z podziałki czasu.
 
 ## Pierwsze nagranie
 
@@ -158,6 +165,6 @@ Próbka `demo.mp3` jest niezależnym nagraniem. Może posłużyć do sprawdzenia
 - **Napisy są dostępne, ale film nie startuje.** Sprawdź możliwość osadzenia filmu i ustawienia automatycznego odtwarzania w przeglądarce. Dostęp do napisów i możliwość odtwarzania w osadzonej ramce są niezależne.
 - **Różnice w czasie.** Przy samym linku czas projektu wyznacza koniec ostatniej wypowiedzi w napisach. Film może trwać dłużej. Napisy automatyczne mogą zawierać opóźnienia lub łączyć wypowiedzi. Stałą różnicę możesz skorygować suwakiem przesunięcia.
 - Aplikacja jest lokalna, dla jednego użytkownika. Nie udostępniaj portów publicznie. Używaj jednego procesu Uvicorna. Po przerwaniu serwera uruchom ponownie niedokończony krok.
-- Jeśli nagłówek zgłasza brak FFmpeg, otwórz nowy terminal po instalacji i sprawdź PATH. Jeśli model nie został jeszcze pobrany, połącz się z internetem i powtórz krok. Dla języka japońskiego dostępna jest synteza Edge TTS.
+- Jeśli aplikacja zgłasza brak FFmpeg, otwórz nowy terminal po instalacji i sprawdź PATH. Jeśli model nie został jeszcze pobrany, połącz się z internetem i powtórz krok. Dla języka japońskiego dostępna jest synteza Edge TTS.
 - Długie nagrania wymagają pamięci na zdekodowane próbki, zwłaszcza w trybie YouTube. Limit rozmiaru dotyczy skompresowanego pliku. Opóźnienia Bluetooth, obciążenie komputera i ograniczenia osadzania filmu mogą wpływać na odtwarzanie.
 - Rozpoznawanie i tłumaczenie mogą mylić słowa. Po poprawce oryginału sprawdź również przekład. Duże przepełnienie może skrócić końcówkę gotowej ścieżki. Podświetlanie słów jest przybliżone.

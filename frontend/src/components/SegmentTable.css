@@ -9,7 +9,7 @@
   background: var(--bg);
   color: var(--muted);
   font-size: 13px;
-  font-weight: 750;
+  font-weight: 550;
 }
 .segment-table thead th:first-child {
   width: 128px;
@@ -39,8 +39,8 @@
 }
 .segment-time:enabled:hover,
 .segment-playing .segment-time {
-  background: #6142e8;
-  color: white;
+  background: var(--brand);
+  color: #211208;
 }
 .segment-timestamp {
   display: inline-block;
@@ -70,7 +70,7 @@
   padding: 8px 9px;
   border: 1px solid transparent;
   font:
-    550 14px/1.5 "Manrope Variable",
+    450 15px/1.55 "Geist Variable",
     system-ui,
     sans-serif;
   white-space: pre-wrap;

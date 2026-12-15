@@ -1,68 +1,53 @@
-import { useEffect, useState } from "react";
-import {
-  api,
-  busy,
-  time,
-  type Job,
-  type Health,
-  type Segment,
-} from "./api/client";
+import { useState, useEffect } from "react";
+import { ArrowRight, Save, Check, Download } from "lucide-react";
+import { time } from "./api/client";
 import { Header } from "./components/Header";
 import { Steps } from "./components/Steps";
 import { Uploader } from "./components/Uploader";
+import { LanguagePicker } from "./components/LanguagePicker";
+import { SegmentTable } from "./components/SegmentTable";
+import { useProject } from "./useProject";
 
 export default function App() {
-  const [health, setHealth] = useState<Health>();
-  const [error, setError] = useState("");
-  const [id, setId] = useState(
-    () => location.hash.slice(1).match(/^[0-9a-f]{32}$/)?.[0] || "",
-  );
-  const [job, setJob] = useState<Job>();
-  const [items, setItems] = useState<Segment[]>([]);
-  const [step, setStep] = useState(0);
-  const base = "/jobs/" + id;
-  const pending = busy(job);
+  const {
+    health,
+    job,
+    base,
+    items,
+    step,
+    go,
+    until,
+    pending,
+    loading,
+    saving,
+    dirty,
+    translated,
+    open,
+    change,
+    error,
+    setError,
+    run,
+    perform,
+  } = useProject();
+  const [target, setTarget] = useState("pl");
+  const [provider, setProvider] = useState("");
   useEffect(() => {
-    api<Health>("/health")
-      .then(setHealth)
-      .catch((e) => setError(e.message));
-  }, []);
-  useEffect(() => {
-    if (!id) return;
-    let disposed = false;
-    let timer: number;
-    async function poll() {
-      try {
-        const next = await api<Job>(base);
-        if (disposed) return;
-        if (busy(next)) {
-          setJob(next);
-          timer = window.setTimeout(poll, 1000);
-          return;
-        }
-        const list = await api<Segment[]>(base + "/segments");
-        if (disposed) return;
-        setItems(list);
-        setJob(next);
-        setStep(list.length ? 1 : 0);
-        setError(next.error || "");
-      } catch (e) {
-        if (!disposed) setError((e as Error).message);
-      }
-    }
-    poll();
-    return () => {
-      disposed = true;
-      clearTimeout(timer);
-    };
-  }, [id, base]);
-  function open(next: string) {
-    history.replaceState(null, "", location.pathname + "#" + next);
-    setId(next);
-    setStep(0);
-    setItems([]);
-    setJob(undefined);
-    setError("");
+    setTarget(job?.target_lang || "pl");
+    setProvider(
+      health?.providers.find((p) => p === job?.provider) ||
+        health?.providers[0] ||
+        "",
+    );
+  }, [job?.target_lang, job?.provider, health]);
+  function translate() {
+    if (
+      translated &&
+      !window.confirm(
+        "Nowe tłumaczenie zastąpi dotychczasowe poprawki tłumaczenia i nagrania lektora. Kontynuować?",
+      )
+    )
+      return;
+    run("/translate", { target_lang: target, provider });
   }
   return (
     <>
@@ -70,46 +55,111 @@ export default function App() {
       <main>
         <Steps
           step={step}
-          until={items.length ? 1 : 0}
-          go={setStep}
-          disabled={pending}
+          until={until}
+          go={go}
+          disabled={pending || saving || loading}
         />
         {(error || health?.message) && (
           <p role="alert">{error || health?.message}</p>
         )}
-        {job && pending ? (
+        {loading || pending ? (
           <section className="panel progress" role="status">
-            <h2>{job.filename}</h2>
+            <h2>{job?.filename || "Wczytywanie projektu…"}</h2>
             <p>
-              {job.message} {job.progress}%
+              {job?.message} {job && job.progress + "%"}
             </p>
-            <progress value={job.progress} max={100} />
+            <progress value={job?.progress} max={100} />
           </section>
-        ) : !step ? (
+        ) : !step || !job ? (
           <Uploader health={health} open={open} />
         ) : (
           <>
             <div className="title">
-              <h1>Transkrypcja</h1>
+              <div>
+                <h1>{step === 1 ? "Transkrypcja" : "Tłumaczenie"}</h1>
+                <p>
+                  {job.filename} · {time(job.duration)} ·{" "}
+                  {job.source_lang?.toUpperCase()}
+                  {job.target_lang && " → " + job.target_lang.toUpperCase()}
+                </p>
+              </div>
+              <button
+                className="secondary"
+                disabled={saving || !dirty}
+                onClick={() => perform(() => {})}
+              >
+                {dirty ? (
+                  <>
+                    <Save size={17} />
+                    Zapisz zmiany
+                  </>
+                ) : (
+                  <>
+                    <Check size={17} />
+                    Zapisano
+                  </>
+                )}
+              </button>
             </div>
             <div className="panel">
-              <div className="lines">
-                {items.map((s) => (
-                  <p key={s.id}>
-                    {time(s.start)} {s.text}
-                  </p>
-                ))}
-              </div>
+              {step === 2 && (
+                <LanguagePicker
+                  providers={health?.providers || []}
+                  disabled={saving}
+                  provider={provider}
+                  setProvider={setProvider}
+                  target={target}
+                  setTarget={setTarget}
+                  translate={translate}
+                />
+              )}
+              <p className="hint">
+                Kliknij czas, aby odsłuchać fragment. Kliknij tekst, aby go
+                poprawić.
+              </p>
+              <SegmentTable
+                items={items}
+                base={base}
+                change={change}
+                disabled={saving}
+                translated={!!job.target_lang}
+                onError={setError}
+              />
               <div className="actions">
-                {["original.srt", "transcript.txt"].map((f) => (
-                  <a
-                    key={f}
-                    className="secondary"
-                    href={"/api" + base + "/download/" + f}
+                <div className="links">
+                  {[
+                    "original.srt",
+                    "transcript.txt",
+                    ...(translated ? ["translated.srt"] : []),
+                  ].map((f, i) => (
+                    <a
+                      key={f}
+                      className="link"
+                      href={"/api" + base + "/download/" + f}
+                      onClick={(e) => {
+                        if (dirty) {
+                          e.preventDefault();
+                          perform(() => {
+                            location.href = "/api" + base + "/download/" + f;
+                          });
+                        }
+                      }}
+                    >
+                      <Download size={15} />
+                      {["SRT oryginału", "TXT", "SRT tłumaczenia"][i]}
+                    </a>
+                  ))}
+                </div>
+                {step === 1 && (
+                  <button
+                    className="primary"
+                    disabled={saving}
+                    onClick={() => go(2)}
                   >
-                    {f}
-                  </a>
-                ))}
+                    Przejdź do tłumaczenia
+                    <ArrowRight size={18} />
+                  </button>
+                )}
               </div>
             </div>
           </>

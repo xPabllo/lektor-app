@@ -3,6 +3,7 @@ export interface Health {
   cuda: boolean;
   message: string | null;
   whisper_model: string;
+  providers: string[];
 }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -46,6 +47,7 @@ export interface Job {
   source_lang: string | null;
   target_lang: string | null;
   duration: number;
+  provider: string | null;
   engine: string | null;
   voice: string | null;
   max_tempo: number;
@@ -74,4 +76,11 @@ export function busy(job?: Job) {
       job.stage,
     )
   );
+}
+export function json(data: unknown, method = "POST"): RequestInit {
+  return {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  };
 }

@@ -46,3 +46,30 @@ class Job(BaseModel):
     engine: str | None = None
     voice: str | None = None
     max_tempo: float = 1.35
+
+
+LANGUAGES = {
+    "pl": "Polski",
+    "en": "Angielski",
+    "de": "Niemiecki",
+    "es": "Hiszpański",
+    "fr": "Francuski",
+    "it": "Włoski",
+    "uk": "Ukraiński",
+    "cs": "Czeski",
+    "ru": "Rosyjski",
+    "ja": "Japoński",
+}
+
+
+class Edit(BaseModel):
+    id: int = Field(gt=0)
+    text: str | None = Field(default=None, max_length=5000)
+    translated_text: str | None = Field(default=None, max_length=5000)
+    start: float | None = None
+    end: float | None = None
+
+
+class TranslationRequest(BaseModel):
+    target_lang: str = "pl"
+    provider: str | None = None

@@ -11,11 +11,12 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 
-from . import jobs, storage
+from . import jobs, storage, translation
 from .audio.ffmpeg_utils import FFMPEG_HINT
 from .config import ROOT, settings
 from .models import Job, Segment, WhisperModel
 from .stt.whisper_stt import has_cuda
+from .translate.base import providers
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -29,6 +30,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="AI Lektor", lifespan=lifespan)
+app.include_router(translation.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],
@@ -43,6 +45,7 @@ def health() -> dict:
     return {
         "ffmpeg": ffmpeg,
         "cuda": has_cuda(),
+        "providers": providers(),
         "whisper_model": settings.whisper_model,
         "message": None if ffmpeg else FFMPEG_HINT,
     }

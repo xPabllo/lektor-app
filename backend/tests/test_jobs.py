@@ -83,3 +83,27 @@ def test_invalid_audio(client):
     state = wait(client, "/api/jobs/" + response.json()["job_id"])
     assert state["stage"] == "error"
     assert "nagranie" in state["error"] or "nagran" in state["error"]
+
+
+def test_edits_and_translation(client, project, monkeypatch):
+    assert client.get("/api/languages").json()[0] == {"code": "pl", "name": "Polski"}
+    url = project + "/segments"
+    assert client.put(url, json=[{"id": 1, "start": 99}]).status_code == 422
+    assert client.put(url, json=[{"id": 1, "text": "Hello there!"}]).status_code == 200
+    assert client.get(url).json()[0]["edited"]
+    assert "Hello there!" in client.get(project + "/download/transcript.txt").text
+    assert client.post(project + "/translate", json={"provider": "invalid"}).status_code == 422
+
+    class Translator:
+        def translate(self, text, source, target, previous, following):
+            assert source == "en" and target == "pl"
+            assert previous == "Hello there!" or following == "Bye."
+            return {"Hello there!": "Cześć!", "Bye.": "Do widzenia."}[text]
+
+    monkeypatch.setattr("app.translation.get_translator", lambda _: Translator())
+    assert client.post(project + "/translate", json={}).status_code == 202
+    assert wait(client, project)["stage"] == "translated"
+    assert "Cześć!" in client.get(project + "/download/translated.srt").content.decode()
+    assert client.put(url, json=[{"id": 1, "translated_text": "Hej!"}]).status_code == 200
+    assert client.get(url).json()[0]["translated_text"] == "Hej!"
+    assert "Hej!" in client.get(project + "/download/translated.srt").text

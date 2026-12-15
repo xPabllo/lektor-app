@@ -1,0 +1,127 @@
+.segment-table {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0;
+  text-align: left;
+}
+.segment-table thead th {
+  padding: 11px 16px;
+  background: var(--bg);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 750;
+}
+.segment-table thead th:first-child {
+  width: 128px;
+  border-radius: 10px 0 0 10px;
+}
+.segment-table thead th:last-child {
+  border-radius: 0 10px 10px 0;
+}
+.segment-table tbody :is(th, td) {
+  padding: 11px 6px;
+  vertical-align: top;
+}
+.segment-table tbody th {
+  padding: 13px 10px;
+}
+.segment-table tbody tr + tr > * {
+  border-top: 1px solid var(--line);
+}
+.segment-time {
+  min-height: 34px;
+  border-radius: 9px;
+  padding: 0 10px;
+  background: var(--tint);
+  color: var(--accent);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.segment-time:enabled:hover,
+.segment-playing .segment-time {
+  background: #6142e8;
+  color: white;
+}
+.segment-playing {
+  background: var(--tint);
+}
+.segment-empty {
+  display: block;
+  color: var(--muted);
+  margin: 8px 10px;
+}
+.segment-editor > span {
+  display: none;
+}
+.segment-editor > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.segment-editor > div > * {
+  grid-area: 1/1;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  font:
+    550 14px/1.5 "Manrope Variable",
+    system-ui,
+    sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-height: 0;
+}
+.segment-editor > div > span {
+  visibility: hidden;
+}
+.segment-editor textarea {
+  display: block;
+  resize: none;
+  background: transparent;
+  overflow: hidden;
+}
+.segment-editor textarea:enabled:hover {
+  border-color: var(--line);
+}
+.segment-editor textarea:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+  background: var(--paper);
+}
+@media (max-width: 700px) {
+  .segment-table thead {
+    display: none;
+  }
+  .segment-table,
+  .segment-table tbody,
+  .segment-table tr,
+  .segment-table tbody :is(th, td) {
+    display: block;
+  }
+  .segment-table tbody :is(th, td) {
+    padding: 5px 0;
+  }
+  .segment-table tbody tr {
+    padding: 10px 0;
+  }
+  .segment-table tbody tr + tr > * {
+    border-top: none;
+  }
+  .segment-table tbody tr + tr {
+    border-top: 1px solid var(--line);
+  }
+  .segment-editor > span {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-weight: 650;
+    font-size: 12px;
+  }
+  .segment-editor textarea {
+    border-color: var(--line);
+  }
+  .segment-editor > div > * {
+    font-size: 16px;
+  }
+  .segment-table td:has(.segment-empty) {
+    display: none;
+  }
+}

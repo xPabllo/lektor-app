@@ -21,6 +21,7 @@ class Segment(BaseModel):
     id: int = Field(gt=0)
     start: float = Field(ge=0)
     end: float = Field(gt=0)
+    last_word_start: float | None = Field(default=None, ge=0)
     text: str
     translated_text: str = ""
     target_lang: str | None = None

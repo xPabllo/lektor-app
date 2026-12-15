@@ -212,6 +212,120 @@ it("lets a short last word finish at the natural end, but cuts it on pause", () 
   engine.destroy();
 });
 
+it("follows a small seek in either direction without a player state event", () => {
+  const { engine, sources, player, seek, changeState, assertSynced } = setup();
+  changeState(1);
+  advance(1200);
+  for (const jump of [-0.24, 0.2]) {
+    const old = sources.at(-1)!;
+    const actionTime = clock();
+    seek(player.getCurrentTime() + jump);
+    advance(80);
+    expect(old.stop).toHaveBeenCalledOnce();
+    assertSynced(cues[0], actionTime);
+  }
+  engine.destroy();
+});
+
+it.each([160, 240])(
+  "withdraws a queued start when PLAYING freezes at %i ms",
+  (freezeMs) => {
+    const { engine, sources, player, seek, changeState, caption } = setup();
+    changeState(1);
+    advance(freezeMs);
+    expect(sources[0].start).toHaveBeenCalledWith(0.35, 0);
+    const read = player.getCurrentTime;
+    const frozen = read();
+    player.getCurrentTime = () => frozen;
+    advance(320 - freezeMs);
+    expect(sources[0].stop).toHaveBeenCalledOnce();
+    expect(sources[0].disconnect).toHaveBeenCalledOnce();
+    advance(800);
+    expect(sources).toHaveLength(1);
+    expect(caption.mock.lastCall?.[0]).toBeNull();
+    seek(frozen);
+    player.getCurrentTime = read;
+    const expected = clock() + cues[0].start - frozen;
+    advance(240);
+    expect(sources[1].start.mock.calls[0][0]).toBeCloseTo(expected);
+    expect(sources[1].start.mock.calls[0][1]).toBe(0);
+    expect(caption.mock.lastCall?.[0]).toBe(cues[0]);
+    engine.destroy();
+  },
+);
+
+it("resumes a stalled voice at its exact stopped sample once the film catches up", () => {
+  const { engine, sources, player, seek, changeState, caption } = setup();
+  changeState(1);
+  advance(640);
+  const read = player.getCurrentTime;
+  player.getCurrentTime = () => 0.64;
+  advance(320);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  const heard = clock() - cues[0].start;
+  advance(800);
+  expect(sources).toHaveLength(1);
+  seek(0.64);
+  player.getCurrentTime = read;
+  const resume = clock() + 0.32;
+  advance(240);
+  expect(caption.mock.lastCall?.[0]).toBeNull();
+  advance(160);
+  const [when, offset] = sources[1].start.mock.calls[0];
+  expect(when).toBeCloseTo(resume);
+  expect(offset).toBeCloseTo(heard);
+  expect(caption.mock.lastCall?.[1]).toBeCloseTo(player.getCurrentTime());
+  engine.destroy();
+});
+
+it("honors a forward seek during a longer stall instead of replaying the held cue", () => {
+  const { engine, sources, player, seek, changeState, assertSynced } = setup();
+  changeState(1);
+  advance(640);
+  const read = player.getCurrentTime;
+  player.getCurrentTime = () => 0.64;
+  advance(6000);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  seek(5.2);
+  player.getCurrentTime = read;
+  const actionTime = clock();
+  advance(80);
+  assertSynced(cues[1], actionTime);
+  expect(sources).toHaveLength(2);
+  engine.destroy();
+});
+
+it.each([0.1, 0.25])(
+  "does not interrupt speech for a clock sampled every %s seconds",
+  (step) => {
+    const { engine, sources, player, changeState } = setup(defaults, [
+      cue(1, 0, 9),
+    ]);
+    const read = player.getCurrentTime;
+    player.getCurrentTime = () => Math.floor(read() / step) * step;
+    changeState(1);
+    advance(7500);
+    expect(sources).toHaveLength(1);
+    expect(sources[0].stop).not.toHaveBeenCalled();
+    engine.destroy();
+  },
+);
+
+it("corrects a gradual lead on a moving clock without skipping or repeating speech", () => {
+  const { engine, sources, player, changeState } = setup(defaults, [
+    cue(1, 0, 9),
+  ]);
+  const read = player.getCurrentTime;
+  player.getCurrentTime = () => read() * 0.9;
+  changeState(1);
+  advance(1280);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  const [when, offset] = sources[1].start.mock.calls[0];
+  expect(offset).toBeCloseTo(1.28);
+  expect(when - clock()).toBeCloseTo(offset - player.getCurrentTime());
+  engine.destroy();
+});
+
 it("plays every remaining line to completion beyond a frozen video clock", () => {
   const items = [cue(1, 0, 4), cue(2, 4, 6), cue(3, 6, 8.5)];
   const { engine, sources, caption, changeState } = setup(defaults, items, 1.5);

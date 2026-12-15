@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link2, Mic, MicOff, Play, RotateCcw, Youtube } from "lucide-react";
+import {
+  Link2,
+  Mic,
+  MicOff,
+  Minus,
+  Play,
+  Plus,
+  RotateCcw,
+  Youtube,
+} from "lucide-react";
 import { api, time } from "../api/client";
 import { youtubeId } from "../sync/youtubeId";
 import { createPlayer, type YTPlayer } from "../sync/youtube";
@@ -82,6 +91,67 @@ function Transcript({ base }: { base: string }) {
           </ol>
         ))}
     </details>
+  );
+}
+
+function VoiceOffset({
+  offset,
+  onChange,
+}: {
+  offset: number;
+  onChange: (offset: number) => void;
+}) {
+  // Positive offsets advance the voice relative to the film clock.
+  const tenths = Math.round(offset * 10);
+  const amount = (Math.abs(tenths) / 10).toFixed(1).replace(".", ",");
+  const direction = tenths < 0 ? " później" : tenths > 0 ? " wcześniej" : "";
+  const value = amount + " s" + direction;
+  return (
+    <div className="voice-offset">
+      <label>
+        Przesunięcie <output>{value}</output>
+        <input
+          type="range"
+          min={-10}
+          max={10}
+          step={0.1}
+          value={offset}
+          aria-label="Przesunięcie lektora"
+          aria-valuetext={value}
+          onChange={(e) => onChange(e.target.valueAsNumber)}
+        />
+      </label>
+      <div className="offset-actions">
+        <button
+          type="button"
+          className="secondary"
+          title="Opóźnij lektora o 0,1 s"
+          disabled={tenths <= -100}
+          onClick={() => onChange((tenths - 1) / 10)}
+        >
+          <Minus size={14} /> Później<span className="sr-only"> o 0,1 s</span>
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          aria-label="Wyzeruj przesunięcie"
+          title="Wyzeruj przesunięcie"
+          disabled={tenths === 0}
+          onClick={() => onChange(0)}
+        >
+          <RotateCcw size={15} />
+        </button>
+        <button
+          type="button"
+          className="secondary"
+          title="Przesuń lektora o 0,1 s wcześniej"
+          disabled={tenths >= 100}
+          onClick={() => onChange((tenths + 1) / 10)}
+        >
+          Wcześniej<span className="sr-only"> o 0,1 s</span> <Plus size={14} />
+        </button>
+      </div>
+    </div>
   );
 }
 
@@ -319,22 +389,10 @@ function Player({
               <progress max={100} value={progress} />
             </div>
           )}
-          <label>
-            Przesunięcie{" "}
-            <output>{settings.offset.toFixed(1).replace(".", ",")} s</output>
-            <input
-              type="range"
-              min={-10}
-              max={10}
-              step={0.1}
-              value={settings.offset}
-              onChange={(e) => adjust({ offset: e.target.valueAsNumber })}
-            />
-          </label>
-          <button className="link" onClick={() => adjust({ offset: 0 })}>
-            <RotateCcw size={14} />
-            Wyzeruj przesunięcie
-          </button>
+          <VoiceOffset
+            offset={settings.offset}
+            onChange={(offset) => adjust({ offset })}
+          />
           <label>
             Głośność oryginału <output>{settings.originalVolume}%</output>
             <input

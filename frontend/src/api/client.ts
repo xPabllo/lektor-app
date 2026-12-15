@@ -75,6 +75,7 @@ export interface Segment {
   id: number;
   start: number;
   end: number;
+  last_word_start?: number | null;
   text: string;
   translated_text: string;
   edited: boolean;

@@ -6,9 +6,9 @@
 
 | Próba | Wynik |
 |---|---|
-| pytest bez ciężkich modeli | 96 zaliczonych |
+| pytest bez ciężkich modeli | 107 zaliczonych |
 | pytest z prawdziwymi modelami | 7 zaliczonych, 1 pominięty z powodu braku wag XTTS-v2 |
-| Vitest | 43 zaliczone |
+| Vitest | 51 zaliczonych |
 | Ruff, ESLint, Prettier, TypeScript i kompilacja Vite | Przeszły |
 | Ekrany od 320 do 1440 px | Sprawdzono szerokość strony, edycję i tryby jasny oraz ciemny |
 | MP3, WAV, M4A, OGG | Dekodowanie do WAV 16 kHz, mono, PCM 16-bit |
@@ -63,3 +63,10 @@ Próbka z lektorem i film demonstracyjny miały niezależną treść. Test spraw
 - Po wklejeniu adresu filmu próbnego powstało jedno żądanie utworzenia zadania z identyfikatorem i głosem. Chrome odtworzył wszystkie cztery kwestie z Matcha v2. Testy aplikacji objęły też odczyt pełnego tekstu, zmianę źródła w nowej wersji, odsłuch próbki żeńskiej oraz pobranie MP3, obu SRT i TXT. Szerokości 320–1440 px sprawdzono przy rozwiniętym tekście i formularzu.
 - Osobny test przeszedł od wczytania pliku audio przez transkrypcję i tłumaczenie po syntezę żeńskim głosem Matcha v2. Wynik zawierał pięć plików. Test integracyjny NLLB sprawdza m.in. zachowanie drugiego zdania, które wcześniej ginęło przy wspólnym tłumaczeniu.
 - Dla próbki 2,5 s przy tempie 1× wykonano oba dłuższe nagrania Matcha. W MP3 lektora i miksie zachowały się końcowe słowa. Sprawdzono pełną długość, rozdzielenie kolejnych kwestii, zgodność harmonogramu z manifestem i anulowanie po przewinięciu. Symulacja naturalnego końca filmu pozwoliła dokończyć dłuższą wypowiedź w Web Audio.
+
+## Synchronizacja według czasów słów
+
+- Porównanie publicznych napisów z dwoma wygenerowanymi ścieżkami wykazało zgodną kolejność i liczbę słów. Sprawdzono czasy pierwszego i ostatniego słowa każdej kwestii, początek odtwarzania według manifestu, brak nakładania się głosów, kompletność obu SRT i długość końcowego MP3. Zachowano poprzednią wersję oraz cały tekst ręcznie poprawionego przekładu.
+- W Chrome sprawdzono przyciski **Później**, **Wcześniej**, zerowanie, wartości skrajne i powrót do zapisanego ustawienia po odświeżeniu. Kontrolki mieściły się na ekranach od 320 do 1440 px.
+- W osadzonym odtwarzaczu YouTube sprawdzono początek filmu, pauzę, wznowienie i przewijanie w obu kierunkach. Przy dłuższym odtwarzaniu Chrome w trybie bezokienkowym zgłaszał błąd 5 odtwarzacza, także przy wyłączonym lektorze. W tych warunkach nie udało się potwierdzić ciągłego odtwarzania tego filmu do końca.
+- W osobnej próbie w Chrome z kontrolowanym zegarem filmu i rzeczywistymi plikami głosu Web Audio odtworzył wszystkie fragmenty w kolejności do końca. Vitest sprawdza małe skoki czasu, zgrubne odczyty zegara, narastające wyprzedzenie i przestoje podczas odtwarzania. Pomiary dotyczą wywołań Web Audio względem zegara filmu. Nie mierzą opóźnienia głośników ani dokładności napisów względem mowy.

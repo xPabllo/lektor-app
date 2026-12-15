@@ -130,10 +130,25 @@
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
-.controls .link {
-  margin-top: -10px;
-  justify-content: flex-start;
+.offset-actions {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 12px;
+}
+.offset-actions .secondary {
+  min-height: 36px;
+  padding: 0 4px;
+  gap: 4px;
+  border-radius: 8px;
   font-size: 13px;
+  font-weight: 550;
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  .offset-actions .secondary {
+    min-height: 44px;
+  }
 }
 .controls input[type="range"] {
   display: block;

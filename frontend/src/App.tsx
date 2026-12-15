@@ -142,6 +142,9 @@ export default function App() {
   const captions = job?.video_id && (
     <ChangeCaptions
       job={job}
+      wordTiming={items.some(
+        (s) => s.last_word_start != null && s.last_word_start > s.start,
+      )}
       disabled={saving}
       languages={health?.caption_languages || []}
       onImport={reimport}

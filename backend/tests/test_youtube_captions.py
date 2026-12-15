@@ -6,7 +6,13 @@ import pytest
 import requests
 import youtube_transcript_api as yt
 
-from app.youtube_captions import _original_language, _PublicSession, _segments, fetch_captions
+from app.youtube_captions import (
+    _original_language,
+    _PublicSession,
+    _segments,
+    _timed_lines,
+    fetch_captions,
+)
 
 VIDEO_ID = "abcdefgh123"
 Cue = yt.FetchedTranscriptSnippet
@@ -173,3 +179,105 @@ def test_no_spoken_words_lost_between_lines():
     ]
     assert all(i.end <= j.start for i, j in pairwise(parts))
     assert parts[-1].end > parts[-1].start
+
+
+def row(start, *pieces, duration=5000):
+    return {
+        "tStartMs": start,
+        "dDurationMs": duration,
+        "segs": [
+            {"utf8": text, **({"tOffsetMs": offset} if offset is not None else {})}
+            for text, offset in pieces
+        ],
+    }
+
+
+def test_word_start_preserved_after_cleaning_and_merging(monkeypatch):
+    # A long pause after a short word defeats character-based interpolation.
+    events = [
+        {"tStartMs": 0, "wWinId": 1},
+        row(1000, (">> Look", None), (" here.", 500), (" [music]", 620), (" Now", 2450)),
+        row(4010, ("\n", None)),
+        row(4020, ("we", None), (" go.", 340), (" Yes!", 900), (" Yes!", 1550)),
+    ]
+    auto = track("en", auto=True)
+    auto._url = "https://www.youtube.com/api/timedtext?v=abcdef&lang=en"
+    monkeypatch.setattr(yt.YouTubeTranscriptApi, "list", Mock(return_value=[auto]))
+    response = requests.Response()
+    response.status_code = 200
+    response._content = json.dumps({"events": events}).encode()
+    send = Mock(return_value=response)
+    monkeypatch.setattr(requests.Session, "send", send)
+    items, _ = fetch_captions(VIDEO_ID)
+    assert [(s.text, s.start, s.last_word_start) for s in items] == [
+        ("Look here.", 1, 1.5),
+        ("Now we go.", 3.45, 4.36),
+        ("Yes!", 4.92, 4.92),
+        ("Yes!", 5.57, 5.57),
+    ]
+    assert all(a.end <= b.start for a, b in pairwise(items))
+    assert send.call_count == 1 and "fmt=json3" in send.call_args.args[0].url
+    auto.fetch.assert_not_called()
+
+
+def test_pause_between_clauses_within_and_across_rows():
+    lines = _timed_lines(
+        [
+            row(1200, ("We", None), (" walk,", 350), (" then", 2800), (" stop,", 3300)),
+            row(6600, ("then", None), (" listen", 1900), (" quietly.", 2500)),
+        ]
+    )
+    items = _segments(lines)
+    assert [(i.text, i.start) for i in items] == [
+        ("We walk,", 1.2),
+        ("then stop,", 4.0),
+        ("then listen quietly.", 6.6),
+    ]
+    assert items[-1].last_word_start == 9.1
+
+
+def test_json_rows_without_offsets_do_not_imply_word_precision():
+    lines = _timed_lines([row(100, ("Here we", None)), row(1800, ("go again.", None))])
+    items = _segments(lines)
+    assert len(items) == 1 and items[0].text == "Here we go again."
+    assert items[0].last_word_start is None
+
+
+def test_word_marks_do_not_insert_spaces_or_keep_stage_directions():
+    items = _segments(
+        _timed_lines(
+            [
+                row(
+                    1000,
+                    ("[music]", None),
+                    ("先生", 520),
+                    ("。", 800),
+                    ("また", 1840),
+                    ("ね！", 2010),
+                ),
+            ]
+        )
+    )
+    assert [(i.text, i.start) for i in items] == [("先生。", 1.52), ("またね！", 2.84)]
+
+
+@pytest.mark.parametrize(
+    "data",
+    [
+        b"not-json",
+        b'{"events":[]}',
+        json.dumps({"events": [row(400, ("First", None), (" second", 5100))]}).encode(),
+        json.dumps({"events": [row(400, ("First", 700), (" second", 10))]}).encode(),
+    ],
+)
+def test_plain_track_when_timed_format_unavailable(monkeypatch, data):
+    auto = track("en", Cue("Full text.", 1, 4), auto=True)
+    auto._url = "https://www.youtube.com/api/timedtext"
+    monkeypatch.setattr(yt.YouTubeTranscriptApi, "list", Mock(return_value=[auto]))
+    response = requests.Response()
+    response.status_code = 200
+    response._content = data
+    monkeypatch.setattr(requests.Session, "send", Mock(return_value=response))
+    items, _ = fetch_captions(VIDEO_ID)
+    auto.fetch.assert_called_once()
+    assert items[0].text == "Full text." and items[0].last_word_start is None

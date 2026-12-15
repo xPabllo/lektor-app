@@ -24,6 +24,7 @@ interface Player {
 }
 
 interface Scheduled {
+  index: number;
   cue: Cue;
   when: number;
   offset: number;
@@ -34,7 +35,11 @@ const ENDED = 0;
 const PLAYING = 1;
 const POLL_MS = 80;
 const LOOKAHEAD = 0.25;
-const SEEK_THRESHOLD = 0.75;
+const SEEK_THRESHOLD = 0.14;
+const END_TOLERANCE = 0.75;
+const STALL_SECONDS = 0.28;
+const MAX_SPEECH_LEAD = 0.12;
+const MAX_START_LEAD = 0.04;
 
 /** When voices overlap, display the most recently started line. */
 export function currentCue(items: Cue[], t: number): Cue | null {
@@ -49,9 +54,14 @@ export class DubSyncEngine {
   private readonly gain: GainNode;
   private readonly timer: ReturnType<typeof setInterval>;
   private readonly sources = new Map<AudioBufferSourceNode, Scheduled>();
-  private previous: { media: number; audio: number; rate: number } | null =
-    null;
+  private previous: {
+    media: number;
+    audio: number;
+    rate: number;
+    polled: number;
+  } | null = null;
   private cursor = 0;
+  private resumeOffset = 0;
   private tailAt: number | null = null;
   private scheduledUntil = 0;
   private volume: number | null = null;
@@ -99,20 +109,60 @@ export class DubSyncEngine {
     this.tailAt = null;
     this.scheduledUntil = 0;
     this.cursor = 0;
+    this.resumeOffset = 0;
+  }
+
+  private guardStarts(t: number, now: number, staleFor: number) {
+    // The iframe can keep reporting PLAYING during a stall. Check queued
+    // starts against the film again, even if each individual poll drifted
+    // by only a few milliseconds. Never cut the beginning of a delayed cue.
+    let remainingEnd = 0;
+    let requeue = false;
+    for (const [source, { index, cue, when, offset, rate }] of this.sources) {
+      if (!requeue) {
+        const end = when + (cue.duration - offset) / rate;
+        if (end <= now) continue;
+        const pending = when > now;
+        const lead = now + (cue.start + offset - t) / rate - when;
+        // A coarse player clock can repeat the same sample. Postpone an
+        // imminent start but allow active speech to bridge short plateaus.
+        const holdOnStall = pending
+          ? when - now <= (POLL_MS + 5) / 1000
+          : staleFor >= STALL_SECONDS;
+        const hold =
+          staleFor > 0
+            ? holdOnStall
+            : lead > (pending ? MAX_START_LEAD : MAX_SPEECH_LEAD);
+        if (!hold) {
+          remainingEnd = end;
+          continue;
+        }
+        this.cursor = index;
+        this.resumeOffset = offset + Math.max(0, now - when) * rate;
+        this.scheduledUntil = remainingEnd;
+        requeue = true;
+      }
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+      this.sources.delete(source);
+    }
   }
 
   private schedule(t: number, now: number, rate: number, throughEnd = false) {
     const entering = !this.previous;
     // The cursor advances once per cue per uninterrupted playback run.
     while (this.cursor < this.cues.length) {
-      const cue = this.cues[this.cursor];
+      const index = this.cursor;
+      const cue = this.cues[index];
       if (!throughEnd && cue.start > t + LOOKAHEAD * rate) break;
       this.cursor++;
       if (entering && cue.end <= t) continue;
       const buffer = this.buffers.get(cue.id);
       // Enter at an offset only on a real seek/resume. A late timer must
       // never discard the beginning of a sentence in continuous playback.
-      const offset = entering ? Math.max(0, t - cue.start) : 0;
+      const offset = entering ? Math.max(0, t - cue.start) : this.resumeOffset;
+      this.resumeOffset = 0;
       if (!buffer || offset >= buffer.duration) continue;
       const source = this.context.createBufferSource();
       source.buffer = buffer;
@@ -124,12 +174,12 @@ export class DubSyncEngine {
       };
       const when = Math.max(
         now,
-        now + (cue.start - t) / rate,
+        now + (cue.start + offset - t) / rate,
         this.scheduledUntil,
       );
       source.start(when, offset);
       this.scheduledUntil = when + (buffer.duration - offset) / rate;
-      this.sources.set(source, { cue, when, offset, rate });
+      this.sources.set(source, { index, cue, when, offset, rate });
     }
   }
 
@@ -155,14 +205,38 @@ export class DubSyncEngine {
       if (this.tailAt !== null) this.stopSources();
       const rate = this.player.getPlaybackRate() || 1;
       const prev = this.previous;
+      let staleFor = 0;
       if (prev) {
-        const expected = prev.media + (now - prev.audio) * prev.rate;
-        if (rate !== prev.rate || Math.abs(t - expected) > SEEK_THRESHOLD) {
+        const elapsed = now - prev.audio;
+        const movement = (t - prev.media) / prev.rate;
+        // A seek during a stall can be shorter than the elapsed wall time.
+        // Ignore an ordinary catch-up to the extrapolated player clock.
+        const jumpedWhileStalled =
+          prev.polled - prev.audio >= STALL_SECONDS &&
+          movement >
+            Math.max(STALL_SECONDS, now - prev.polled + SEEK_THRESHOLD) &&
+          movement < elapsed - SEEK_THRESHOLD;
+        // Compare distinct samples, so a normal quantized timestamp followed
+        // by a jump is not mistaken for a seek. A stall only delays speech.
+        if (
+          rate !== prev.rate ||
+          movement < -0.05 ||
+          movement - elapsed > SEEK_THRESHOLD ||
+          jumpedWhileStalled
+        ) {
           this.stopSources();
+        } else if (elapsed > 0) {
+          if (movement <= 0) {
+            staleFor = elapsed;
+            prev.polled = now;
+          }
+          this.guardStarts(t, now, staleFor);
         }
       }
-      this.schedule(t, now, rate);
-      this.previous = { media: t, audio: now, rate };
+      if (!staleFor) {
+        this.schedule(t, now, rate);
+        this.previous = { media: t, audio: now, rate, polled: now };
+      }
     } else if (state === ENDED && this.previous) {
       const { media, audio, rate } = this.previous;
       const duration = this.player.getDuration?.();
@@ -175,8 +249,8 @@ export class DubSyncEngine {
       // trigger the remaining narration. The natural end freezes the film clock.
       if (
         position > 0 &&
-        Math.abs(t - expected) <= SEEK_THRESHOLD &&
-        (!duration || Math.abs(position - duration) <= SEEK_THRESHOLD)
+        Math.abs(t - expected) <= END_TOLERANCE &&
+        (!duration || Math.abs(position - duration) <= END_TOLERANCE)
       ) {
         this.tailAt = t;
         this.schedule(t, now, rate, true);
@@ -187,7 +261,7 @@ export class DubSyncEngine {
     } else if (
       this.previous ||
       (this.tailAt !== null &&
-        (state !== ENDED || Math.abs(t - this.tailAt) > SEEK_THRESHOLD))
+        (state !== ENDED || Math.abs(t - this.tailAt) > END_TOLERANCE))
     ) {
       this.stopSources();
     }

@@ -63,9 +63,15 @@ def fit(
     window = slot(items, index, last_padding)
     duration = decode(raw).duration_seconds
     rate = min(max_tempo, duration / window) if duration > window + OVERFLOW_TOLERANCE else 1.0
-    if rate > 1 or raw.suffix == ".wav":
+    if item.last_word_start is not None and rate == 1 and duration >= 2:
+        # A short translation can race ahead inside a long sentence. Follow the
+        # last spoken word, never the display time (which includes pauses).
+        span = min(window - 0.05, item.last_word_start - item.start + 0.25)
+        if span > duration + 0.2:
+            rate = max(0.90, duration / span)
+    if rate != 1 or raw.suffix == ".wav":
         # Keep the whole utterance, even when it runs beyond the next cue.
-        encode_voice(raw, output, filters=atempo(rate) if rate > 1 else None, pcm=pcm)
+        encode_voice(raw, output, filters=atempo(rate) if rate != 1 else None, pcm=pcm)
         duration = decode(pcm or output).duration_seconds
     elif raw != output:
         shutil.copyfile(raw, output)

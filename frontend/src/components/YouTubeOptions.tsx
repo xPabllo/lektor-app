@@ -237,6 +237,7 @@ export function YouTubeOptions({
 
 interface ImportProps {
   job: Job;
+  wordTiming: boolean;
   languages: string[];
   disabled: boolean;
   onImport: (s: YouTubeSettings) => void;
@@ -267,7 +268,10 @@ function ImportForm({ job, languages, disabled, onImport }: ImportProps) {
         languages={languages}
       />
       <div className="yt-import-actions">
-        <p>Utworzymy nową wersję projektu. Poprzednia pozostanie w historii.</p>
+        <p>
+          Pobierz napisy z czasami słów, jeśli udostępnia je YouTube. Nowa
+          wersja otrzyma świeże tłumaczenie. Poprzednia pozostanie w historii.
+        </p>
         <button type="submit" className="primary" disabled={disabled}>
           Pobierz napisy i wygeneruj
         </button>
@@ -277,7 +281,7 @@ function ImportForm({ job, languages, disabled, onImport }: ImportProps) {
 }
 
 export function ChangeCaptions(props: ImportProps) {
-  const { job } = props;
+  const { job, wordTiming } = props;
   const [open, setOpen] = useState(false);
   if (!job.video_id) return null;
   return (
@@ -288,11 +292,18 @@ export function ChangeCaptions(props: ImportProps) {
       <summary>
         <span>
           <Captions size={18} />
-          Napisy źródłowe
-          {job.source_lang && <> · {languageName(job.source_lang)}</>}
+          <span>
+            Napisy źródłowe
+            {job.source_lang && <> · {languageName(job.source_lang)}</>}
+            <small>
+              {wordTiming
+                ? "Synchronizacja według czasów słów"
+                : "Synchronizacja według wierszy napisów"}
+            </small>
+          </span>
         </span>
         <span>
-          {open ? "Zwiń" : "Zmień język"} <ChevronDown size={16} />
+          {open ? "Zwiń" : "Odśwież lub zmień język"} <ChevronDown size={16} />
         </span>
       </summary>
       {open && <ImportForm key={job.job_id} {...props} />}

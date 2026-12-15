@@ -193,3 +193,18 @@ def test_full_render_includes_the_last_utterance(tmp_path, monkeypatch, video):
         track = timing.decode(root / name)
         assert track.duration_seconds == pytest.approx(end, abs=0.01)
         assert track[-100:].dBFS > -40
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg unavailable")
+@pytest.mark.parametrize(("last_word", "rate"), [(8.5, 0.9), (5.0, 1.0), (None, 1.0)])
+def test_short_translation_follows_speech_not_caption_window(tmp_path, last_word, rate):
+    items = [segment(1, 2.4, 10), segment(2, 10, 12)]
+    items[0].last_word_start = last_word
+    raw = tmp_path / "raw.wav"
+    output = tmp_path / "tts.mp3"
+    ffmpeg("-f", "lavfi", "-i", "sine=frequency=300:duration=3", raw)
+    timing.fit(items, 0, raw, output)
+    timing.schedule(items)
+    assert items[0].tempo == pytest.approx(rate)
+    assert items[0].tts_duration == pytest.approx(3 / rate, abs=0.05)
+    assert items[0].playback_start == 2.4 and items[1].playback_start == 10

@@ -1,0 +1,48 @@
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+WhisperModel = Literal["tiny", "base", "small", "medium", "large-v3"]
+Stage = Literal[
+    "uploaded",
+    "transcribing",
+    "transcribed",
+    "translating",
+    "translated",
+    "synthesizing",
+    "done",
+    "error",
+]
+BUSY = {"uploaded", "transcribing", "translating", "synthesizing"}
+
+
+class Segment(BaseModel):
+    id: int = Field(gt=0)
+    start: float = Field(ge=0)
+    end: float = Field(gt=0)
+    text: str
+    translated_text: str = ""
+    target_lang: str | None = None
+    tts_file: str | None = None
+    tts_duration: float = 0
+    tempo: float = 1
+    edited: bool = False
+    overflow: bool = False
+    playback_start: float | None = None
+
+
+class Job(BaseModel):
+    job_id: str
+    filename: str
+    whisper_model: WhisperModel
+    source_lang: str | None = None
+    target_lang: str | None = None
+    stage: Stage = "uploaded"
+    progress: int = Field(default=0, ge=0, le=100)
+    message: str = "Plik czeka na transkrypcję."
+    error: str | None = None
+    duration: float = 0
+    provider: str | None = None
+    engine: str | None = None
+    voice: str | None = None
+    max_tempo: float = 1.35

@@ -23,3 +23,55 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   return response.json();
 }
+
+export const languages = [
+  ["pl", "Polski"],
+  ["en", "Angielski"],
+  ["de", "Niemiecki"],
+  ["es", "Hiszpański"],
+  ["fr", "Francuski"],
+  ["it", "Włoski"],
+  ["uk", "Ukraiński"],
+  ["cs", "Czeski"],
+  ["ru", "Rosyjski"],
+  ["ja", "Japoński"],
+];
+export interface Job {
+  job_id: string;
+  filename: string;
+  stage: string;
+  message: string;
+  error: string | null;
+  progress: number;
+  source_lang: string | null;
+  target_lang: string | null;
+  duration: number;
+  engine: string | null;
+  voice: string | null;
+  max_tempo: number;
+}
+export interface Segment {
+  id: number;
+  start: number;
+  end: number;
+  text: string;
+  translated_text: string;
+  edited: boolean;
+  overflow: boolean;
+  tts_file: string | null;
+}
+export function time(t: number) {
+  const s = Math.floor(t);
+  return [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]
+    .slice(s >= 3600 ? 0 : 1)
+    .map((n) => String(n).padStart(2, "0"))
+    .join(":");
+}
+export function busy(job?: Job) {
+  return (
+    !!job &&
+    ["uploaded", "transcribing", "translating", "synthesizing"].includes(
+      job.stage,
+    )
+  );
+}

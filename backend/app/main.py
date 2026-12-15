@@ -2,33 +2,29 @@ import logging
 import shutil
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+from uuid import uuid4
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
 
-from .config import settings
+from . import jobs, storage
+from .audio.ffmpeg_utils import FFMPEG_HINT
+from .config import ROOT, settings
+from .models import Job, Segment, WhisperModel
+from .stt.whisper_stt import has_cuda
 
 logger = logging.getLogger("uvicorn.error")
-FFMPEG_HINT = (
-    "Brak FFmpeg. W Windows uruchom winget install Gyan.FFmpeg i otwórz terminal ponownie."
-)
-
-
-@lru_cache(maxsize=1)
-def has_cuda() -> bool:
-    try:
-        import ctranslate2
-
-        return ctranslate2.get_cuda_device_count() > 0
-    except (ImportError, RuntimeError, OSError):
-        return False
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     if not shutil.which("ffmpeg"):
         logger.warning(FFMPEG_HINT)
+    jobs.recover()
     yield
 
 
@@ -50,3 +46,93 @@ def health() -> dict:
         "whisper_model": settings.whisper_model,
         "message": None if ffmpeg else FFMPEG_HINT,
     }
+
+
+MIME = {
+    ".mp3": {"audio/mpeg", "audio/mp3", "audio/x-mp3"},
+    ".wav": {"audio/wav", "audio/wave", "audio/x-wav", "audio/vnd.wave"},
+    ".m4a": {"audio/mp4", "audio/x-m4a", "audio/m4a", "video/mp4"},
+    ".ogg": {"audio/ogg", "application/ogg", "audio/vorbis"},
+}
+MAX_BYTES = 200 * 1024 * 1024
+DOWNLOADS = {"original.srt", "translated.srt", "dub.mp3", "transcript.txt"}
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422, content={"detail": "Nieprawidłowe dane. Sprawdź plik i wybrane opcje."}
+    )
+
+
+@app.get("/api/sample")
+def sample() -> FileResponse:
+    return FileResponse(ROOT / "samples" / "demo.mp3", media_type="audio/mpeg")
+
+
+@app.post("/api/jobs", status_code=202)
+def upload(
+    file: UploadFile,
+    source_lang: Annotated[str | None, Form(pattern="^(auto|[a-z]{2,3})$")] = None,
+    whisper_model: Annotated[WhisperModel | None, Form()] = None,
+) -> dict[str, str]:
+    if not shutil.which("ffmpeg"):
+        raise HTTPException(503, FFMPEG_HINT)
+    name = Path((file.filename or "").replace("\\", "/")).name
+    ext = Path(name).suffix.lower()
+    if ext not in MIME or (file.content_type or "").split(";")[0].lower() not in MIME[ext]:
+        raise HTTPException(415, "Wybierz nagranie MP3, WAV, M4A lub OGG o zgodnym typie audio.")
+    if file.size == 0:
+        raise HTTPException(400, "Plik jest pusty. Wybierz inne nagranie.")
+    if file.size and file.size > MAX_BYTES:
+        raise HTTPException(413, "Plik przekracza limit 200 MB.")
+    job = Job(
+        job_id=uuid4().hex,
+        filename=name,
+        source_lang=None if source_lang == "auto" else source_lang,
+        whisper_model=whisper_model or settings.whisper_model,
+    )
+    root = storage.directory(job.job_id)
+    root.mkdir(parents=True)
+    try:
+        with (root / f"original{ext}").open("xb") as output:
+            while chunk := file.file.read(1024 * 1024):
+                if output.tell() + len(chunk) > MAX_BYTES:
+                    raise HTTPException(413, "Plik przekracza limit 200 MB.")
+                output.write(chunk)
+        storage.save(job)
+    except Exception:
+        shutil.rmtree(root, ignore_errors=True)
+        raise
+    jobs.submit(job, "transcribing", jobs.recognize)
+    return {"job_id": job.job_id}
+
+
+@app.get("/api/jobs/{job_id}")
+def status(job_id: str) -> Job:
+    return storage.read(job_id)
+
+
+@app.get("/api/jobs/{job_id}/segments")
+def segments(job_id: str) -> list[Segment]:
+    return storage.segments(job_id)
+
+
+@app.get("/api/jobs/{job_id}/source")
+def source(job_id: str) -> FileResponse:
+    storage.read(job_id)
+    path = storage.directory(job_id) / "normalized.wav"
+    if not path.is_file():
+        raise HTTPException(404, "Nagranie nie jest jeszcze gotowe.")
+    return FileResponse(path, media_type="audio/wav")
+
+
+@app.get("/api/jobs/{job_id}/download/{name}")
+def download(job_id: str, name: str) -> FileResponse:
+    if name not in DOWNLOADS:
+        raise HTTPException(404, "Nieznany format eksportu.")
+    storage.read(job_id)
+    path = storage.directory(job_id) / name
+    if not path.is_file():
+        raise HTTPException(404, "Ten plik nie jest jeszcze gotowy.")
+    return FileResponse(path, filename=name, headers={"Cache-Control": "no-store"})

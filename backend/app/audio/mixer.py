@@ -68,3 +68,26 @@ def mix(items: list[Segment], root: Path, duration: float, destination: Path) ->
             "96k",
             destination,
         )
+
+
+def with_original(source: Path, dub: Path, output: Path) -> None:
+    """Preserve the source channels and keep the original at 25% amplitude."""
+    ffmpeg(
+        "-protocol_whitelist",
+        "file,pipe",
+        "-i",
+        source,
+        "-i",
+        dub,
+        "-filter_complex",
+        "[0:a:0]volume=0.25[bed];[bed][1:a:0]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.96:latency=1[mix]",
+        "-map",
+        "[mix]",
+        "-ar",
+        "44100",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        "160k",
+        output,
+    )

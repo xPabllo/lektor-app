@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     )
     whisper_model: WhisperModel = "small"
     data_dir: Path = ROOT / "data"
+    xtts_model_dir: Path | None = None
     deepl_api_key: SecretStr | None = None
     openai_api_key: SecretStr | None = None
     openai_model: str = "gpt-4o-mini"

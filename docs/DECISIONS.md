@@ -40,3 +40,11 @@
 - Vite może wystartować przed Uvicornem. Interfejs ponawia kontrolę gotowości oraz pojedyncze nieudane odczyty statusu. Kod startowy pozostaje wspólny dla obu systemów, żeby wystarczyła jedna komenda.
 - Na Windows używamy standardowego modułu venv do utworzenia środowiska również wtedy, gdy uv dostarcza interpreter. W ten sposób omijamy kłopot z zapisem zasobów PE w ścieżkach Windows. Opcjonalny pakiet cuBLAS można doinstalować tylko na stanowiskach z NVIDIA.
 - Na małych ekranach numery ukończonych etapów pozostają widoczne. Motyw wynika z preferencji systemu. Testy API zapisują dane w tymczasowych katalogach niezależnych od zadań użytkownika.
+
+## 6. Funkcje dodatkowe
+
+- FFmpeg tworzy drugi plik MP3 z oryginalnego nagrania i wygenerowanego lektora. Amplituda oryginału wynosi 25%, a limiter chroni przed przesterowaniem. Głośność odtwarzacza YouTube jest ustawiana niezależnie.
+- Zamiast automatycznie nadpisywać tłumaczenie, OpenAI zwraca krótszą propozycję do edytora. Można ją przejrzeć przed ponowną syntezą. Bez klucza przycisk się nie pojawia.
+- Diaryzacja korzysta z publicznego [WeSpeaker ResNet34](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34) w ONNX Runtime na CPU. Dla segmentu bierzemy do 10 sekund dźwięku. Porównujemy wektory cech głosu z centrami grup według podobieństwa cosinusowego z progiem 0,38. Numeracja odpowiada kolejności pojawienia się osób. Limit wynosi osiem grup. Krótsze fragmenty mogą dziedziczyć etykietę. Wektory nie trafiają do plików zadania. Wybór kilku głosów jest opcjonalny.
+- Próbkę dialogu wygenerowano naprzemiennie głosami Piper Gosia i Darkman. Można na niej pokazać rozróżnianie rozmówców bez dodatkowych nagrań.
+- XTTS pozostaje oddzielną opcją wymagającą lokalnych wag. Domyślna instalacja nie pobiera tych wag ani nie wyraża zgody na warunki korzystania z modelu.

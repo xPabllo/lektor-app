@@ -16,4 +16,7 @@ __pycache__/
 *.bin
 *.safetensors
 *.pt
+*.pth
+*.ckpt
+*.onnx.json
 *.tsbuildinfo

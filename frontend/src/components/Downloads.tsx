@@ -3,6 +3,7 @@ import type { Segment } from "../api/client";
 
 const outputs = [
   ["dub.mp3", "MP3 z lektorem", FileMusic],
+  ["mix.mp3", "MP3 z lektorem i oryginałem", FileMusic],
   ["original.srt", "SRT oryginału", Captions],
   ["translated.srt", "SRT tłumaczenia", Captions],
   ["transcript.txt", "Transkrypcja TXT", FileText],

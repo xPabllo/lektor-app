@@ -136,6 +136,7 @@ def test_generate_and_regenerate(client, project, monkeypatch):
     assert state["stage"] == "done", state
     original = client.get(project + "/download/dub.mp3")
     assert original.status_code == 200
+    assert client.get(project + "/download/mix.mp3").status_code == 200
     file = settings.data_dir / "jobs" / state["job_id"] / "dub.mp3"
     assert abs(decode(file).duration_seconds - state["duration"]) <= 1
     manifest = client.get(project + "/manifest").json()
@@ -149,7 +150,53 @@ def test_generate_and_regenerate(client, project, monkeypatch):
     )
     assert client.get(project + "/audio/2").status_code == 404
     assert client.get(project + "/download/dub.mp3").status_code == 404
+    assert client.get(project + "/download/mix.mp3").status_code == 404
     assert client.post(project + "/segments/2/tts").status_code == 202
     assert wait(client, project)["stage"] == "done"
     assert client.get(project + "/download/dub.mp3").status_code == 200
     assert calls == ["Hej!", "Pa!", "Do jutra."]
+
+
+def test_speakers_and_shortening(client, project, monkeypatch):
+    from pydantic import SecretStr
+
+    from app.audio.ffmpeg_utils import ffmpeg
+
+    client.put(
+        project + "/segments",
+        json=[
+            {"id": 1, "translated_text": "Witaj, świecie."},
+            {"id": 2, "translated_text": "Dobranoc!"},
+        ],
+    )
+    monkeypatch.setattr("app.audio.speakers.diarize", lambda *args: [1, 2])
+    assert client.post(project + "/diarize").status_code == 202
+    assert wait(client, project)["stage"] == "translated"
+    assert [s["speaker"] for s in client.get(project + "/segments").json()] == [1, 2]
+    monkeypatch.setattr(settings, "openai_api_key", None)
+    short = project + "/segments/1/shorten"
+    assert client.post(short).status_code == 422
+    monkeypatch.setattr(settings, "openai_api_key", SecretStr("test"))
+    monkeypatch.setattr("app.translate.openai_tr.shorten", lambda text, target: "Cześć!")
+    assert client.post(short).json() == {"translated_text": "Cześć!"}
+    assert client.get(project + "/segments").json()[0]["translated_text"] == "Witaj, świecie."
+    used = []
+
+    class Engine:
+        def synthesize(self, text, voice, output):
+            used.append(voice)
+            ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", output)
+
+    monkeypatch.setattr("app.synthesis.get_engine", lambda _: Engine())
+    assert (
+        client.post(project + "/tts", json={"speaker_voices": {"1": "unknown"}}).status_code == 422
+    )
+    mapping = {"1": "pl_PL-gosia-medium", "2": "pl_PL-darkman-medium"}
+    assert (
+        client.post(
+            project + "/tts", json={"engine": "piper", "speaker_voices": mapping}
+        ).status_code
+        == 202
+    )
+    assert wait(client, project)["stage"] == "done"
+    assert used == list(mapping.values())

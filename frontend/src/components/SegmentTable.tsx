@@ -10,6 +10,7 @@ type Props = {
   disabled: boolean;
   translated: boolean;
   regenerate?: (id: number) => void;
+  shorten?: (id: number) => void;
   onError: (message: string) => void;
 };
 
@@ -49,6 +50,7 @@ export function SegmentTable({
   translated,
   onError,
   regenerate,
+  shorten,
 }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [active, setActive] = useState<Segment | null>(null);
@@ -135,6 +137,9 @@ export function SegmentTable({
                     <Icon size={13} fill="currentColor" />
                     {time(item.start)}
                   </button>
+                  {item.speaker && (
+                    <small className="speaker">Mówca {item.speaker}</small>
+                  )}
                 </th>
                 <td>
                   <Editor
@@ -167,6 +172,15 @@ export function SegmentTable({
                       onClick={() => regenerate(item.id)}
                     >
                       Regeneruj
+                    </button>
+                  )}
+                  {shorten && item.translated_text && (
+                    <button
+                      className="link regenerate"
+                      disabled={disabled}
+                      onClick={() => shorten(item.id)}
+                    >
+                      Skróć tłumaczenie
                     </button>
                   )}
                 </td>

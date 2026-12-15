@@ -47,6 +47,17 @@ Zainstaluj te same narzędzia. FFmpeg jest dostępny m.in. przez `sudo apt insta
 
 ![Ustawienia lektora w motywie ciemnym](docs/voice.png)
 
+## Funkcje dodatkowe
+
+- **Miks MP3** powstaje razem z samym lektorem. Drugi plik, `mix.mp3`, zawiera oryginał ustawiony na 25% amplitudy i głos lektora.
+- **Rozpoznaj mówców** w kroku Lektor pobiera przy pierwszej analizie model WeSpeaker (około 27 MB). Zaznacz **Przypisz głosy do mówców**, dobierz głosy i wygeneruj całość. Model grupuje wypowiedzi według podobieństwa głosu. Nie rozpoznaje tożsamości osób.
+- **Skróć tłumaczenie** pojawia się po ustawieniu klucza OpenAI. Po kliknięciu bieżące tłumaczenie trafia do usługi OpenAI. Propozycję zobaczysz w tabeli, gdzie możesz ją poprawić przed zapisaniem. Potem ponownie wygeneruj zmienione zdanie.
+- **XTTS-v2** wymaga dodatkowych zależności i własnego lokalnego katalogu z modelem. [Instrukcja XTTS](docs/XTTS.md) opisuje sposób konfiguracji. Używaj tylko nagrań, do których masz odpowiednie uprawnienia.
+
+### Próbka z dwiema osobami
+
+Wgraj [dialogue.mp3](samples/dialogue.mp3), ustaw język nagrania na polski i model Small. Wybierz również polski jako język docelowy i kliknij **Tłumacz**. Tekst zostanie skopiowany bez zmiany języka. W kroku **Lektor** wybierz Piper i uruchom rozpoznawanie mówców. Dla tej próbki oczekiwana kolejność to 1, 2, 1, 2. Rozpoznawanie przypisuje jeden głos do całego segmentu Whispera. Wypowiedzi jednoczesne, krótkie wtrącenia i hałas mogą powodować błędne przypisania.
+
 ## Konfiguracja i dane
 
 Plik `.env` jest opcjonalny. Aby zmienić ustawienia, skopiuj `.env.example` do `.env` w katalogu głównym i zrestartuj aplikację. Nie publikuj pliku z kluczami.
@@ -83,6 +94,8 @@ flowchart TD
 
 ## Testy i kontrola jakości
 
+[Raport z weryfikacji](docs/VERIFICATION.md) zawiera pomiary dla obu nagrań, wyniki testów i zakres sprawdzenia YouTube.
+
 Polecenia dla PowerShell po pierwszym uruchomieniu, od katalogu repozytorium. Na Linux i macOS użyj `.venv/bin/python` i `npm`.
 
 ```powershell
@@ -96,7 +109,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-Testy domyślne nie pobierają modeli. Testy integracyjne korzystają z prawdziwego Whispera, NLLB i obu polskich głosów Piper. Poniżej używamy modelu Small. Pominięcie zmiennej wybiera Tiny.
+Testy domyślne nie pobierają modeli. Testy integracyjne korzystają z prawdziwego Whispera, NLLB, WeSpeaker i obu polskich głosów Piper. Poniżej używamy modelu Small. Pominięcie zmiennej wybiera Tiny.
 
 ```powershell
 $env:TEST_WHISPER_MODEL = "small"

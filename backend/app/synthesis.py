@@ -9,7 +9,8 @@ from fastapi.responses import FileResponse
 from . import jobs, storage
 from .audio import mixer, timing
 from .models import Job, Segment, SpeechRequest
-from .tts.base import get_engine, voices
+from .tts import xtts_engine
+from .tts.base import TTSEngine, get_engine, voices
 
 router = APIRouter(prefix="/api")
 EXAMPLES = {
@@ -27,6 +28,8 @@ EXAMPLES = {
 
 
 def catalog(engine: str, lang: str) -> dict[str, str]:
+    if engine == "xtts" and xtts_engine.available() and lang in xtts_engine.LANGUAGES:
+        return {"original": "Głos z nagrania"}
     if engine not in {"edge-tts", "piper"} or lang not in EXAMPLES:
         raise HTTPException(422, "Nieznany silnik lub język głosu.")
     return voices(engine, lang)
@@ -37,20 +40,32 @@ def list_voices(engine: str = "edge-tts", lang: str = "pl") -> list[dict[str, st
     return [{"id": key, "name": label} for key, label in catalog(engine, lang).items()]
 
 
+def resolve_engine(engine: str, lang: str, job_id: str | None) -> TTSEngine:
+    if engine != "xtts":
+        return get_engine(engine)
+    if not job_id:
+        raise HTTPException(422, "Wybierz nagranie wzorcowe.")
+    storage.read(job_id)
+    return xtts_engine.XttsEngine(storage.directory(job_id) / "normalized.wav", lang)
+
+
 @lru_cache(maxsize=24)
-def preview_bytes(engine: str, lang: str, voice: str) -> bytes:
+def preview_bytes(engine: str, lang: str, voice: str, job_id: str | None) -> bytes:
     with TemporaryDirectory() as temp:
         path = Path(temp) / "preview.mp3"
-        get_engine(engine).synthesize(EXAMPLES[lang], voice, path)
+        resolve_engine(engine, lang, job_id).synthesize(EXAMPLES[lang], voice, path)
         return path.read_bytes()
 
 
 @router.get("/preview")
-def preview(engine: str, lang: str, voice: str) -> Response:
+def preview(engine: str, lang: str, voice: str, job_id: str | None = None) -> Response:
     if voice not in catalog(engine, lang):
         raise HTTPException(422, "Wybierz głos dostępny dla tego języka.")
     try:
-        return Response(preview_bytes(engine, lang, voice), media_type="audio/mpeg")
+        content = preview_bytes(engine, lang, voice, job_id if engine == "xtts" else None)
+        return Response(content, media_type="audio/mpeg")
+    except HTTPException:
+        raise
     except ValueError as exc:
         raise HTTPException(502, str(exc)) from exc
     except Exception as exc:
@@ -61,7 +76,7 @@ def preview(engine: str, lang: str, voice: str) -> Response:
 
 def render(job: Job, items: list[Segment], seg_id: int | None) -> None:
     root = storage.directory(job.job_id)
-    engine = get_engine(job.engine or "edge-tts")
+    engine = resolve_engine(job.engine or "edge-tts", job.target_lang or "pl", job.job_id)
     selected = [(i, s) for i, s in enumerate(items) if seg_id in (None, s.id)]
     jobs.report(job, 1, "Generowanie głosu lektora…")
     # Keep the previous version intact until synthesis and mixing succeed.
@@ -70,7 +85,8 @@ def render(job: Job, items: list[Segment], seg_id: int | None) -> None:
         (work / "tts").mkdir()
         for count, (index, s) in enumerate(selected, 1):
             raw = work / "raw.mp3"
-            engine.synthesize(s.translated_text, job.voice or "", raw)
+            voice = job.speaker_voices.get(s.speaker or 0, job.voice or "")
+            engine.synthesize(s.translated_text, voice, raw)
             s.tts_file = f"tts/seg_{s.id:04d}.mp3"
             timing.fit(items, index, raw, work / s.tts_file, job.max_tempo)
             jobs.report(job, max(1, int(90 * count / len(selected))))
@@ -82,13 +98,16 @@ def render(job: Job, items: list[Segment], seg_id: int | None) -> None:
                     shutil.copyfile(root / s.tts_file, work / s.tts_file)
             timing.schedule(items)
             mixer.mix(items, work, job.duration, work / "dub.mp3")
+            jobs.report(job, 97, "Łączenie lektora z oryginałem…")
+            source = root / ("original" + Path(job.filename).suffix.lower())
+            mixer.with_original(source, work / "dub.mp3", work / "mix.mp3")
         with storage.lock:
             (root / "tts").mkdir(exist_ok=True)
             for _, s in selected:
                 if s.tts_file:
                     (work / s.tts_file).replace(root / s.tts_file)
-            (root / "mix.mp3").unlink(missing_ok=True)
             if complete:
+                (work / "mix.mp3").replace(root / "mix.mp3")
                 (work / "dub.mp3").replace(root / "dub.mp3")
             storage.write_segments(job.job_id, items)
             job.stage = "done" if complete else "translated"
@@ -112,6 +131,15 @@ def start(job_id: str, options: SpeechRequest, seg_id: int | None = None) -> dic
             raise HTTPException(
                 422, "Ten głos jest niedostępny. Zmień silnik lub wybierz inny głos."
             )
+        mapping = options.speaker_voices
+        if mapping is None:
+            mapping = job.speaker_voices if engine == job.engine and not options.voice else {}
+        speakers = {s.speaker for s in items}
+        if any(
+            speaker not in speakers or value not in allowed for speaker, value in mapping.items()
+        ):
+            raise HTTPException(422, "Wybierz dostępny głos dla każdego mówcy.")
+        job.speaker_voices = mapping
         job.engine = engine
         job.voice = voice
         job.max_tempo = options.max_tempo or job.max_tempo
@@ -158,3 +186,29 @@ def audio(job_id: str, seg_id: int) -> FileResponse:
     if not entry or not entry.tts_file or not path.is_file():
         raise HTTPException(404, "Brak nagrania tego segmentu.")
     return FileResponse(path, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
+
+
+def detect_speakers(job: Job) -> None:
+    from .audio.speakers import diarize
+
+    items = storage.segments(job.job_id)
+    jobs.report(job, 1, "Rozpoznawanie mówców…")
+    labels = diarize(
+        storage.directory(job.job_id) / "normalized.wav", items, lambda p: jobs.report(job, p)
+    )
+    for segment, label in zip(items, labels, strict=True):
+        segment.speaker = label
+    storage.write_segments(job.job_id, items)
+    job.speaker_voices = {}
+    job.stage = "done" if all(s.tts_file for s in items) else "translated"
+    jobs.report(job, 100, f"Liczba rozpoznanych mówców: {len(set(labels))}.")
+
+
+@router.post("/jobs/{job_id}/diarize", status_code=202)
+def analyze_speakers(job_id: str) -> dict[str, str]:
+    with storage.lock:
+        job = jobs.available(job_id)
+        if not job.target_lang:
+            raise HTTPException(409, "Najpierw wykonaj tłumaczenie.")
+        jobs.submit(job, "synthesizing", detect_speakers)
+    return {"job_id": job_id}

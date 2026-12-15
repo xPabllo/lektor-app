@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { ArrowRight, Save, Check, Download } from "lucide-react";
-import { time } from "./api/client";
+import { api, json, time } from "./api/client";
 import { Header } from "./components/Header";
 import { Steps } from "./components/Steps";
 import { Uploader } from "./components/Uploader";
@@ -48,13 +48,20 @@ export default function App() {
     voice: "",
     max_tempo: 1.35,
   });
+  const keepVoice = useRef(false);
   useEffect(() => {
-    if (job && !pending)
+    if (job && !pending) {
+      if (keepVoice.current) {
+        keepVoice.current = false;
+        return;
+      }
       setVoice({
         engine: job.engine || "edge-tts",
         voice: job.voice || "",
         max_tempo: job.max_tempo,
+        speaker_voices: job.speaker_voices,
       });
+    }
   }, [job, pending]);
   function translate() {
     if (
@@ -139,6 +146,17 @@ export default function App() {
               <div className="panel">
                 {step === 3 && (
                   <VoicePicker
+                    base={base}
+                    speakers={[
+                      ...new Set(
+                        items.flatMap((s) => (s.speaker ? [s.speaker] : [])),
+                      ),
+                    ]}
+                    xtts={!!health?.xtts}
+                    diarize={() => {
+                      keepVoice.current = true;
+                      run("/diarize", {});
+                    }}
                     lang={job.target_lang || "pl"}
                     settings={voice}
                     setSettings={setVoice}
@@ -169,6 +187,21 @@ export default function App() {
                   change={change}
                   disabled={saving}
                   translated={!!job.target_lang}
+                  shorten={
+                    health?.providers.includes("openai")
+                      ? (id) =>
+                          perform(async (saved) => {
+                            const item = saved.find((s) => s.id === id)!;
+                            const draft = await api<{
+                              translated_text: string;
+                            }>(base + "/segments/" + id + "/shorten", json({}));
+                            change({
+                              ...item,
+                              translated_text: draft.translated_text,
+                            });
+                          })
+                      : undefined
+                  }
                   regenerate={
                     step === 3 && job.engine
                       ? (id) => run("/segments/" + id + "/tts", voice)

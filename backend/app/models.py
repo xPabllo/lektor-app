@@ -29,6 +29,7 @@ class Segment(BaseModel):
     edited: bool = False
     overflow: bool = False
     playback_start: float | None = None
+    speaker: int | None = None
 
 
 class Job(BaseModel):
@@ -46,6 +47,7 @@ class Job(BaseModel):
     engine: str | None = None
     voice: str | None = None
     max_tempo: float = 1.35
+    speaker_voices: dict[int, str] = Field(default_factory=dict)
 
 
 LANGUAGES = {
@@ -76,6 +78,7 @@ class TranslationRequest(BaseModel):
 
 
 class SpeechRequest(BaseModel):
-    engine: Literal["edge-tts", "piper"] | None = None
+    engine: Literal["edge-tts", "piper", "xtts"] | None = None
+    speaker_voices: dict[int, str] | None = None
     voice: str | None = None
     max_tempo: float | None = Field(default=None, ge=1.0, le=4.0)

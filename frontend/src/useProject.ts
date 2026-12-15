@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import {
   api,
   busy,
@@ -22,6 +22,7 @@ export function useProject() {
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
+  const returnToVoice = useRef(false);
   const base = "/jobs/" + id;
   const pending = busy(job);
   const translated = !!items.length && items.every((s) => s.translated_text);
@@ -75,15 +76,18 @@ export function useProject() {
         setStep(
           !list.length
             ? 0
-            : next.stage === "done"
-              ? 4
-              : next.engine && next.target_lang
-                ? 3
-                : next.target_lang
-                  ? 2
-                  : 1,
+            : returnToVoice.current
+              ? 3
+              : next.stage === "done"
+                ? 4
+                : next.engine && next.target_lang
+                  ? 3
+                  : next.target_lang
+                    ? 2
+                    : 1,
         );
         setError(next.error || "");
+        returnToVoice.current = false;
       } catch (e) {
         if (!disposed) {
           if (++failures < 3) {
@@ -156,6 +160,7 @@ export function useProject() {
   function run(path: string, body: unknown) {
     return perform(async () => {
       await api(base + path, json(body));
+      returnToVoice.current = path === "/diarize";
       setLoading(true);
       setJob(undefined);
       setRevision((n) => n + 1);

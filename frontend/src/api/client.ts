@@ -4,6 +4,7 @@ export interface Health {
   message: string | null;
   whisper_model: string;
   providers: string[];
+  xtts: boolean;
 }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
@@ -51,6 +52,7 @@ export interface Job {
   engine: string | null;
   voice: string | null;
   max_tempo: number;
+  speaker_voices: Record<number, string>;
 }
 export interface Segment {
   id: number;
@@ -61,6 +63,7 @@ export interface Segment {
   edited: boolean;
   overflow: boolean;
   tts_file: string | null;
+  speaker: number | null;
 }
 export function time(t: number) {
   const s = Math.floor(t);

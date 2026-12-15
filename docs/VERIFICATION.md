@@ -1,0 +1,37 @@
+# Weryfikacja projektu
+
+## Wyniki na Windows
+
+Środowisko testowe obejmowało 64-bitowy Windows, Python 3.12.13, Node.js 24.13.1, Chrome, FFmpeg i kartę GeForce RTX 3060 Ti. Skrypt PowerShell uruchomił Uvicorna i Vite również w kopii bez gotowych katalogów `.venv` i `node_modules`. Pakiety i modele mogły korzystać z lokalnej pamięci podręcznej.
+
+| Próba | Wynik |
+|---|---|
+| pytest bez ciężkich modeli | 46 zaliczonych |
+| pytest z prawdziwymi modelami | 5 zaliczonych, 1 pominięty z powodu braku wag XTTS-v2 |
+| Vitest | 29 zaliczonych |
+| Ruff, ESLint, Prettier, TypeScript i kompilacja Vite | Przeszły |
+| Ekrany od 320 do 1440 px | Sprawdzono szerokość strony, edycję i tryby jasny oraz ciemny |
+| MP3, WAV, M4A, OGG | Dekodowanie do WAV 16 kHz, mono, PCM 16-bit |
+| Whisper | Small działał na CPU i po dodaniu cuBLAS na GPU. Dodatkowo sprawdzono Tiny na GPU |
+| Tłumaczenie EN → PL | NLLB przetłumaczył pięć segmentów bez sieci po pobraniu modelu |
+| Synteza polska | Edge TTS wygenerował dźwięk Zofii i Marka, Piper głosy Gosi i Darkmana |
+| Napisy | libVLC 3.0.24 wyświetlił pięć napisów EN i pięć PL w odpowiednich przedziałach. W dziesięciu sprawdzonych przerwach nie było napisów |
+| YouTube | Osadzenie, start głosu, pauza, wznowienie, dwa kierunki przewijania, regulacja głośności i zapis przesunięcia zadziałały w Chrome |
+
+## Nagrania próbne
+
+W angielskim nagraniu rozpoznano pięć segmentów. Po zmianie *bolt* na *boat* w drugim zdaniu i odświeżeniu strony poprawka była widoczna. Lokalny model przetłumaczył początek zdania jako „Mała łódź opuszcza port”. Oryginał, ścieżka głosu i miks trwały w przybliżeniu 20,664 s.
+
+W polskim dialogu wykryto cztery segmenty dwóch mówców w kolejności 1, 2, 1, 2. Przypisano głosy Gosia i Darkman. Obie ścieżki wynikowe miały około 20,367 s. W żadnym z dziewięciu segmentów obu próbek lektor nie wystartował przed oryginalnym czasem. Sprawdzono pobranie obu MP3, obu SRT i TXT.
+
+## Synchronizacja
+
+W teście z oficjalnym odtwarzaczem sprawdzono planowanie na zegarze Web Audio. Po przewinięciu do 13,671 s odtworzono fragment zaczynający się przy 12,300 s od pozycji 1,371 s. Po cofnięciu do 4,706 s odtworzono fragment z 3,840 s od pozycji 0,866 s. W ciszy odtwarzacz zgłosił głośność 80%, po powrocie mowy 25%.
+
+Próbka z lektorem i film demonstracyjny miały niezależną treść. Test sprawdzał sterowanie czasem. Próg 150 ms sprawdzono w Vitest na kontrolowanym zegarze. Nie mierzono opóźnienia głośników ani zgodności treści z obrazem.
+
+## Zakres pozostałych testów
+
+- Dla DeepL i OpenAI użyto atrap odpowiedzi SDK. Nie wykonano płatnych żądań.
+- Dla Coqui sprawdzono przygotowanie próbki i przepływ przez mały model testowy. Ocena podobieństwa barwy głosu wymaga właściwych wag XTTS-v2.
+- Na Linux x64 i macOS z Apple Silicon sprawdzono rozwiązywanie zależności. Testy aplikacji w przeglądarce wykonano na Windows.

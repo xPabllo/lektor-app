@@ -18,6 +18,7 @@ from .config import ROOT, settings
 from .models import LANGUAGES, Job, Segment, WhisperModel
 from .stt.whisper_stt import has_cuda
 from .translate.base import providers
+from .tts.xtts_engine import available as xtts_available
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -48,6 +49,7 @@ def health() -> dict:
         "ffmpeg": ffmpeg,
         "cuda": has_cuda(),
         "providers": providers(),
+        "xtts": xtts_available(),
         "whisper_model": settings.whisper_model,
         "message": None if ffmpeg else FFMPEG_HINT,
     }
@@ -60,7 +62,7 @@ MIME = {
     ".ogg": {"audio/ogg", "application/ogg", "audio/vorbis"},
 }
 MAX_BYTES = 200 * 1024 * 1024
-DOWNLOADS = {"original.srt", "translated.srt", "dub.mp3", "transcript.txt"}
+DOWNLOADS = {"original.srt", "translated.srt", "dub.mp3", "mix.mp3", "transcript.txt"}
 
 
 @app.exception_handler(StarletteError)

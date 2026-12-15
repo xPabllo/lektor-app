@@ -23,10 +23,39 @@
   gap: 12px;
   margin-top: 20px;
 }
-.voice-controls p {
+.voice-controls p,
+.speaker-detect p {
   flex: 1;
   font-size: 13px;
   color: var(--muted);
+}
+.speaker-options {
+  margin-top: 20px;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+  padding: 16px 0;
+}
+.speaker-toggle,
+.speaker-detect {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.speaker-toggle {
+  gap: 9px;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.speaker-toggle input {
+  accent-color: var(--accent);
+  margin: 0;
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.speaker-fields {
+  margin: 16px 0 4px;
 }
 @media (max-width: 860px) {
   .voice-picker .fields {
@@ -42,6 +71,11 @@
 @media (max-width: 700px) {
   .voice-picker .fields {
     grid-template-columns: 1fr;
+  }
+  .speaker-detect {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
   .voice-controls {
     flex-direction: column;

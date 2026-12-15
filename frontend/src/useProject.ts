@@ -211,23 +211,37 @@ export function useProject() {
     );
   }
   function regenerate(settings: object = {}) {
+    return newVersion(
+      base + "/regenerate",
+      {
+        ...settings,
+        edits: dirty ? edits() : undefined,
+      },
+      false,
+    );
+  }
+  function reimport(settings: { source_lang: string; voice: string }) {
+    return newVersion(
+      "/jobs/youtube",
+      {
+        video_id: job?.video_id,
+        parent_id: job?.job_id,
+        source_lang: settings.source_lang || undefined,
+        voice: settings.voice,
+      },
+      true,
+    );
+  }
+  function newVersion(path: string, body: object, saveFirst: boolean) {
     const audio = job?.video_id ? prepareAudio() : null;
-    // Apply draft edits only to the new version, preserving the existing MP3.
+    let handedOff = false;
     return perform(async () => {
-      try {
-        const result = await api<{ job_id: string }>(
-          base + "/regenerate",
-          json({
-            ...settings,
-            edits: dirty ? edits() : undefined,
-          }),
-        );
-        open(result.job_id, audio);
-      } catch (e) {
-        void audio?.close();
-        throw e;
-      }
-    }, false);
+      const result = await api<{ job_id: string }>(path, json(body));
+      open(result.job_id, audio);
+      handedOff = true;
+    }, saveFirst).finally(() => {
+      if (!handedOff) void audio?.close();
+    });
   }
   function go(to: number) {
     return perform((saved) => {
@@ -266,6 +280,7 @@ export function useProject() {
     resume,
     renamed,
     regenerate,
+    reimport,
     cancel,
     takeAudio,
     change,

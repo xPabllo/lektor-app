@@ -1,0 +1,135 @@
+.source-pane .youtube-options {
+  margin-top: 21px;
+}
+.youtube-options.fields {
+  align-items: start;
+}
+.youtube-options label {
+  min-width: 0;
+}
+.youtube-options.fields label > span {
+  margin-bottom: 7px;
+}
+.youtube-options .select select,
+.youtube-options .yt-preview {
+  min-height: 42px;
+  padding-block: 8px;
+}
+.yt-voice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px;
+  align-items: end;
+}
+.yt-voice .yt-preview {
+  padding-inline: 14px;
+  gap: 7px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.yt-preview svg {
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .yt-preview .lucide-loader-circle {
+    animation: preview-wait 1s linear infinite;
+  }
+  @keyframes preview-wait {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+.yt-voice [role="alert"] {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.yt-change-captions {
+  font-size: 14px;
+}
+.workarea > .yt-change-captions {
+  margin-top: 14px;
+  padding: 10px var(--pad);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  background: var(--paper);
+}
+.panel > .yt-change-captions {
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+}
+.yt-change-captions summary,
+.yt-change-captions summary > span,
+.yt-import-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.yt-change-captions summary {
+  min-height: 42px;
+  justify-content: space-between;
+  cursor: pointer;
+  font-weight: 550;
+  list-style: none;
+}
+.yt-change-captions summary::-webkit-details-marker {
+  display: none;
+}
+.yt-change-captions summary svg {
+  flex: none;
+  color: var(--muted);
+}
+.yt-change-captions summary > span:last-child {
+  gap: 5px;
+  margin-left: auto;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.yt-change-captions[open] summary .lucide-chevron-down {
+  transform: rotate(180deg);
+}
+.yt-change-captions form {
+  margin: 12px 0;
+}
+.yt-import-actions {
+  margin-top: 19px;
+  justify-content: space-between;
+  gap: 16px;
+}
+.yt-import-actions p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.yt-import-actions .primary {
+  flex: none;
+}
+@media (min-width: 701px) and (max-width: 850px), (max-width: 390px) {
+  .yt-voice .yt-preview {
+    width: 42px;
+    padding: 0;
+  }
+  .yt-preview span {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .source-pane .youtube-options {
+    margin-top: 17px;
+  }
+  .youtube-options.fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .yt-change-captions summary {
+    font-size: 13px;
+    gap: 6px;
+    flex-wrap: wrap;
+    padding: 7px 0;
+  }
+  .yt-import-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+}

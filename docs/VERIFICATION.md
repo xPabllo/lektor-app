@@ -6,15 +6,15 @@
 
 | Próba | Wynik |
 |---|---|
-| pytest bez ciężkich modeli | 77 zaliczonych |
-| pytest z prawdziwymi modelami | 5 zaliczonych, 1 pominięty z powodu braku wag XTTS-v2 |
-| Vitest | 33 zaliczone |
+| pytest bez ciężkich modeli | 96 zaliczonych |
+| pytest z prawdziwymi modelami | 7 zaliczonych, 1 pominięty z powodu braku wag XTTS-v2 |
+| Vitest | 43 zaliczone |
 | Ruff, ESLint, Prettier, TypeScript i kompilacja Vite | Przeszły |
 | Ekrany od 320 do 1440 px | Sprawdzono szerokość strony, edycję i tryby jasny oraz ciemny |
 | MP3, WAV, M4A, OGG | Dekodowanie do WAV 16 kHz, mono, PCM 16-bit |
 | Whisper | Small działał na CPU i po dodaniu cuBLAS na GPU. Dodatkowo sprawdzono Tiny na GPU |
 | Tłumaczenie EN → PL | NLLB przetłumaczył pięć segmentów bez sieci po pobraniu modelu |
-| Synteza polska | Edge TTS wygenerował dźwięk Zofii i Marka, Piper głosy Gosi i Darkmana |
+| Synteza polska | Edge TTS wygenerował dźwięk Zofii i Marka, Piper głosy Gosi i Darkmana, Matcha v2 oba polskie głosy |
 | Napisy | libVLC 3.0.24 wyświetlił pięć napisów EN i pięć PL w odpowiednich przedziałach. W dziesięciu sprawdzonych przerwach nie było napisów |
 | YouTube | Osadzenie, start głosu, pauza, wznowienie, dwa kierunki przewijania, regulacja głośności i zapis przesunięcia zadziałały w Chrome |
 
@@ -30,10 +30,10 @@ W teście z oficjalnym odtwarzaczem sprawdzono planowanie na zegarze Web Audio. 
 
 Próbka z lektorem i film demonstracyjny miały niezależną treść. Test sprawdzał sterowanie czasem. Próg 150 ms sprawdzono w Vitest na kontrolowanym zegarze. Nie mierzono opóźnienia głośników ani zgodności treści z obrazem.
 
-## Dwa źródła na ekranie startowym
+## Dwa źródła na ekranie startowym, testy wersji 7
 
 - W Chrome sprawdzono wklejenie adresu skróconego z dodatkowym parametrem. Aplikacja wysłała jedno żądanie utworzenia zadania z samym identyfikatorem filmu. Dla publicznego filmu z angielskimi napisami zaimportowała 5 fragmentów, wykonała tłumaczenie NLLB i syntezę Piper Darkman. Odtwarzacz uruchomił się automatycznie. Web Audio zarejestrowało start wszystkich 5 fragmentów. Po odświeżeniu wystarczył przycisk „Odtwórz z lektorem”.
-- Pobrano MP3 lektora, SRT oryginału i tłumaczenia oraz TXT. Dwa zdania przekroczyły dostępny czas, co aplikacja oznaczyła ostrzeżeniem. Ostatni napis kończył się w 18,881 s, a MP3 z pełną końcówką głosu w 19,453 s. Przy odtwarzaniu filmu wszystkie pięć źródeł Web Audio zakończyło się naturalnie. Po skróceniu i ponownym wygenerowaniu ostatniej wypowiedzi ścieżka miała 18,881 s. Czasy napisów nie muszą odpowiadać rzeczywistym granicom mowy.
+- Pobrano MP3 lektora, SRT oryginału i tłumaczenia oraz TXT. Dwa zdania przekroczyły dostępny czas, co aplikacja oznaczyła ostrzeżeniem. Ostatni napis kończył się w 18,881 s, a MP3 z pełną końcówką głosu w 19,453 s. Przy odtwarzaniu filmu wszystkie pięć źródeł Web Audio zakończyło się naturalnie. Czasy napisów nie muszą odpowiadać rzeczywistym granicom mowy.
 - Zweryfikowano też wklejenie pliku MP3 przez zdarzenie schowka w Chrome, jego transkrypcję, korektę, tłumaczenie i syntezę głosem Gosia. Dostępnych było pięć plików do pobrania, w tym miks oryginału i lektora. Przełączanie źródła przed rozpoczęciem zadania zachowało wybrany plik.
 - Sprawdzono szerokość obu formularzy w przedziale 320–1440 px, odrzucenie obcej domeny, anulowanie automatycznego zadania, komunikat o niedostępnym filmie oraz powrót do wyboru pliku. Testy API z atrapami obejmują też brak napisów, odmowę dostępu, polskie napisy oraz brak miksu, klonowania i rozpoznawania mówców dla samego linku.
 
@@ -56,3 +56,10 @@ Próbka z lektorem i film demonstracyjny miały niezależną treść. Test spraw
 - W Chrome sprawdzono panel historii przy szerokościach 320–1920 px, powrót do otwartego projektu, zmianę nazw oraz filtrowanie. MP3 pobrane bezpośrednio z historii porównano bajt po bajcie z nagraniem w katalogu projektu.
 - Na osobnej bazie testowej sprawdzono pełny przebieg od załadowania próbki MP3 przez Whisper, tłumaczenie i Piper do ponownego wygenerowania. Zmiana głosu Gosia na Darkman i poprawka przekładu trafiły do nowej wersji. Ponowienie dla zapisanych napisów YouTube otworzyło odtwarzacz i nie utworzyło miksu.
 - Sprawdzono zapis zmian przed przełączeniem projektu, wznowienie wersji roboczej, syntezę pojedynczego zmienionego zdania i powrót do wersji źródłowej. Pliki wcześniejszego projektu zachowały identyczne sumy SHA-256. Testy obejmują również błąd syntezy, niedostępną kolejkę i system plików bez dowiązań twardych.
+
+## Język źródłowy, całość tekstu i Matcha v2
+
+- W teście z wieloma ścieżkami automatycznymi arabski był na pierwszym miejscu, a angielski na czwartym. Import wybrał wskazany w metadanych angielski. Porównanie słów napisów źródłowych po usunięciu oznaczeń muzyki i tekstu segmentów dało identyczną kolejność i liczbę słów. Sprawdzono także ręczne wymuszenie języka, odmowę przy niedostępnej ścieżce i typowy film z jedną ścieżką domyślną.
+- Po wklejeniu adresu filmu próbnego powstało jedno żądanie utworzenia zadania z identyfikatorem i głosem. Chrome odtworzył wszystkie cztery kwestie z Matcha v2. Testy aplikacji objęły też odczyt pełnego tekstu, zmianę źródła w nowej wersji, odsłuch próbki żeńskiej oraz pobranie MP3, obu SRT i TXT. Szerokości 320–1440 px sprawdzono przy rozwiniętym tekście i formularzu.
+- Osobny test przeszedł od wczytania pliku audio przez transkrypcję i tłumaczenie po syntezę żeńskim głosem Matcha v2. Wynik zawierał pięć plików. Test integracyjny NLLB sprawdza m.in. zachowanie drugiego zdania, które wcześniej ginęło przy wspólnym tłumaczeniu.
+- Dla próbki 2,5 s przy tempie 1× wykonano oba dłuższe nagrania Matcha. W MP3 lektora i miksie zachowały się końcowe słowa. Sprawdzono pełną długość, rozdzielenie kolejnych kwestii, zgodność harmonogramu z manifestem i anulowanie po przewinięciu. Symulacja naturalnego końca filmu pozwoliła dokończyć dłuższą wypowiedź w Web Audio.

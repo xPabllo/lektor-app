@@ -19,6 +19,7 @@ EDGE_VOICES = {
     "ru": {"ru-RU-SvetlanaNeural": "Swietłana", "ru-RU-DmitryNeural": "Dmitrij"},
     "ja": {"ja-JP-NanamiNeural": "Nanami", "ja-JP-KeitaNeural": "Keita"},
 }
+MATCHA_VOICES = {"pl": {"male_voxcpm_2": "Głos męski", "female_voxcpm_2": "Głos żeński"}}
 PIPER_VOICES = {
     "pl": {"pl_PL-gosia-medium": "Gosia", "pl_PL-darkman-medium": "Darkman"},
     "en": {"en_US-amy-medium": "Amy", "en_US-ryan-medium": "Ryan"},
@@ -33,6 +34,8 @@ PIPER_VOICES = {
 
 
 def voices(engine: str, lang: str) -> dict[str, str]:
+    if engine == "matcha":
+        return MATCHA_VOICES.get(lang, {}).copy()
     if engine == "edge-tts":
         return EDGE_VOICES.get(lang, {}).copy()
     if engine == "piper":
@@ -41,6 +44,10 @@ def voices(engine: str, lang: str) -> dict[str, str]:
 
 
 def get_engine(engine: str) -> TTSEngine:
+    if engine == "matcha":
+        from .matcha_engine import MatchaEngine
+
+        return MatchaEngine()
     if engine == "edge-tts":
         from .edge_tts_engine import EdgeTTSEngine
 

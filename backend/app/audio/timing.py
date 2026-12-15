@@ -6,9 +6,10 @@ from pydub import AudioSegment
 from pydub.exceptions import CouldntDecodeError
 
 from ..models import Segment
-from .ffmpeg_utils import FFMPEG_HINT, ffmpeg
+from .ffmpeg_utils import FFMPEG_HINT, encode_voice
 
-MAX_OVERLAP = 0.5
+# atempo may deliver a few extra milliseconds at a frame boundary.
+OVERFLOW_TOLERANCE = 0.02
 
 
 def slot(items: list[Segment], index: int, last_padding: float = 1.0) -> float:
@@ -35,6 +36,8 @@ def atempo(rate: float) -> str:
 def decode(path: Path) -> AudioSegment:
     # Measure decoded frames, including pauses but excluding MP3 encoder padding.
     try:
+        if path.suffix == ".wav":
+            return AudioSegment.from_wav(str(path))
         return AudioSegment.from_file(str(path), format="mp3", codec="mp3float")
     except FileNotFoundError as e:
         if not shutil.which("ffmpeg"):
@@ -49,41 +52,34 @@ def fit(
     index: int,
     raw: Path,
     output: Path,
-    max_tempo: float = 1.35,
+    max_tempo: float = 1.15,
     *,
     last_padding: float = 1.0,
+    pcm: Path | None = None,
 ) -> None:
     if not math.isfinite(max_tempo) or max_tempo < 1:
         raise ValueError("Maksymalne tempo nie może być mniejsze niż 1.")
     item = items[index]
     window = slot(items, index, last_padding)
     duration = decode(raw).duration_seconds
-    rate = min(max_tempo, max(1.0, duration / window))
-    if rate > 1:
-        filters = atempo(rate)
-        if duration <= window * max_tempo:
-            # atempo may leave a few extra milliseconds at a frame boundary.
-            filters += f",atrim=duration={window:.6f}"
-        ffmpeg("-i", raw, "-af", filters, "-c:a", "libmp3lame", "-b:a", "96k", output)
-        duration = decode(output).duration_seconds
+    rate = min(max_tempo, duration / window) if duration > window + OVERFLOW_TOLERANCE else 1.0
+    if rate > 1 or raw.suffix == ".wav":
+        # Keep the whole utterance, even when it runs beyond the next cue.
+        encode_voice(raw, output, filters=atempo(rate) if rate > 1 else None, pcm=pcm)
+        duration = decode(pcm or output).duration_seconds
     elif raw != output:
         shutil.copyfile(raw, output)
     item.tempo = rate
     item.tts_duration = duration
-    item.overflow = round(duration * 1000) > round(window * 1000)
+    item.overflow = duration > window + OVERFLOW_TOLERANCE
 
 
 def schedule(items: list[Segment], *, last_padding: float = 1.0) -> None:
-    """Rebuild playback offsets from original timestamps after every edit."""
-    delay = 0.0
+    """Keep complete lines separate. Available silence absorbs any accumulated delay."""
+    cursor = 0.0
     for index, item in enumerate(items):
-        item.playback_start = item.start + delay
-        window = slot(items, index, last_padding)
-        # A previous track may have clipped the tail because of a now-edited earlier cue.
-        item.overflow = round(item.tts_duration * 1000) > round(window * 1000)
-        excess = item.tts_duration - window
-        if excess > 0:
-            delay += max(0.0, excess - MAX_OVERLAP)
-        else:
-            # Only unused time repays the accumulated delay.
-            delay = max(0.0, delay + excess)
+        # Match pydub's millisecond positions and never round a cue backwards.
+        item.playback_start = math.ceil(max(item.start, cursor) * 1000) / 1000
+        cursor = item.playback_start + item.tts_duration
+        deadline = item.start + slot(items, index, last_padding)
+        item.overflow = cursor > deadline + OVERFLOW_TOLERANCE

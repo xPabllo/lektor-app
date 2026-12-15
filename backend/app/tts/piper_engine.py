@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 from threading import Lock
 from typing import TYPE_CHECKING
 
-from ..audio.ffmpeg_utils import ffmpeg
+from ..audio.ffmpeg_utils import encode_voice
 from ..config import settings
 from .base import PIPER_VOICES
 
@@ -40,25 +40,27 @@ def _load(voice: str, directory: Path) -> "PiperVoice":
 
 
 class PiperEngine:
-    def synthesize(self, text: str, voice: str, output: Path) -> None:
+    def synthesize_wav(self, text: str, voice: str, output: Path) -> None:
         if voice not in PIPER_VOICES.get(voice[:2], {}):
             raise ValueError("Wybierz głos dostępny w Piper.")
         if not text.strip():
             raise ValueError("Wpisz tekst do przeczytania.")
 
         output.parent.mkdir(parents=True, exist_ok=True)
+        # Preview and background synthesis can request the same new voice concurrently.
+        with _lock:
+            model = _load(voice, settings.data_dir / "models" / "piper")
+            try:
+                with wave.open(str(output), "wb") as file:
+                    model.synthesize_wav(text, file)
+            except Exception as exc:
+                raise ValueError("Piper nie odczytał tego zdania. Sprawdź tekst i głos.") from exc
+
+    def synthesize(self, text: str, voice: str, output: Path) -> None:
+        output.parent.mkdir(parents=True, exist_ok=True)
         with TemporaryDirectory(dir=output.parent) as temp:
             raw = Path(temp) / "speech.wav"
             encoded = Path(temp) / "speech.mp3"
-            # Preview and background synthesis can request the same new voice concurrently.
-            with _lock:
-                model = _load(voice, settings.data_dir / "models" / "piper")
-                try:
-                    with wave.open(str(raw), "wb") as file:
-                        model.synthesize_wav(text, file)
-                except Exception as exc:
-                    raise ValueError(
-                        "Piper nie odczytał tego zdania. Sprawdź tekst i głos."
-                    ) from exc
-            ffmpeg("-i", raw, "-c:a", "libmp3lame", "-b:a", "96k", encoded)
+            self.synthesize_wav(text, voice, raw)
+            encode_voice(raw, encoded)
             encoded.replace(output)

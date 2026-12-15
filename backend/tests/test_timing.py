@@ -6,9 +6,11 @@ from unittest.mock import Mock
 
 import pytest
 
+from app import storage, synthesis
 from app.audio import mixer, timing
 from app.audio.ffmpeg_utils import ffmpeg
-from app.models import Segment
+from app.config import settings
+from app.models import Job, Segment
 
 
 def segment(number: int, start: float, end: float, duration: float = 0) -> Segment:
@@ -17,7 +19,12 @@ def segment(number: int, start: float, end: float, duration: float = 0) -> Segme
 
 @pytest.mark.parametrize(
     ("raw", "adjusted", "rate", "overflow"),
-    [(1.8, 1.8, 1.0, False), (2.4, 2.0, 1.2, False), (4.05, 3.0, 1.35, True)],
+    [
+        (1.8, 1.8, 1.0, False),
+        (2.01, 2.01, 1.0, False),
+        (2.4, 2.0, 1.2, False),
+        (4.05, 3.0, 1.35, True),
+    ],
 )
 def test_fit(
     raw: float,
@@ -36,8 +43,8 @@ def test_fit(
         Mock(side_effect=[Mock(duration_seconds=raw), Mock(duration_seconds=adjusted)]),
     )
     run = Mock()
-    monkeypatch.setattr(timing, "ffmpeg", run)
-    timing.fit(items, 0, source, destination)
+    monkeypatch.setattr(timing, "encode_voice", run)
+    timing.fit(items, 0, source, destination, max_tempo=1.35)
     assert timing.slot(items, 0) == 2
     assert items[0].tts_duration == pytest.approx(adjusted)
     assert items[0].tempo == pytest.approx(rate)
@@ -46,8 +53,7 @@ def test_fit(
         run.assert_not_called()
         assert destination.read_bytes() == source.read_bytes()
     else:
-        assert run.call_args.args[3].startswith(f"atempo={rate}")
-        assert ("atrim=" in run.call_args.args[3]) is not overflow
+        assert run.call_args.kwargs["filters"] == f"atempo={rate}"
 
 
 def test_last_slot() -> None:
@@ -81,11 +87,11 @@ def test_offsets_accumulate_then_expire_in_silence() -> None:
         segment(6, 10, 11, 0.6),
     ]
     timing.schedule(items)
-    assert [s.playback_start for s in items] == [0, 3, 5.5, 6.5, 9, 10]
+    assert [s.playback_start for s in items] == [0, 3.5, 6.5, 7.5, 9, 10.3]
     for current, following in pairwise(items):
         assert current.playback_start >= current.start
-        assert current.playback_start + current.tts_duration - following.playback_start <= 0.5
-    items[0].tts_duration = items[1].tts_duration = 1.0
+        assert current.playback_start + current.tts_duration <= following.playback_start
+    items[0].tts_duration = items[1].tts_duration = items[4].tts_duration = 1.0
     timing.schedule(items)
     assert [s.playback_start for s in items] == [s.start for s in items]
 
@@ -115,10 +121,11 @@ def test_real_audio_fit_and_mix(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
     assert audio[3050:3200].dBFS > -40
     assert audio[3500:].dBFS < -70
     mixer.mix(items, tmp_path, 2.4, output)
-    assert items[1].overflow
-    assert 2.4 <= timing.decode(output).duration_seconds < 3.4
-    timing.schedule(items)
-    assert not items[1].overflow
+    audio = timing.decode(output)
+    assert audio.duration_seconds == pytest.approx(
+        items[1].playback_start + items[1].tts_duration, abs=0.002
+    )
+    assert audio[-100:].dBFS > -40
 
 
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg unavailable")
@@ -126,3 +133,63 @@ def test_real_silence_measurement(tmp_path: Path) -> None:
     path = tmp_path / "silence.mp3"
     ffmpeg("-f", "lavfi", "-i", "anullsrc=r=24000:cl=mono:d=1.234", path)
     assert timing.decode(path).duration_seconds == pytest.approx(1.234, abs=0.001)
+
+
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="ffmpeg unavailable")
+@pytest.mark.parametrize("video", [False, True])
+def test_full_render_includes_the_last_utterance(tmp_path, monkeypatch, video):
+    monkeypatch.setattr(settings, "data_dir", tmp_path)
+    job = Job(
+        job_id="a" * 32,
+        filename="speech.wav",
+        video_id="test-video1" if video else None,
+        whisper_model="small",
+        duration=1.8,
+        max_tempo=1.15,
+    )
+    root = storage.directory(job.job_id)
+    root.mkdir(parents=True)
+    if not video:
+        ffmpeg("-f", "lavfi", "-i", "anullsrc=r=16000:cl=mono:d=1.8", root / "original.wav")
+    items = [segment(1, 0.1, 0.5), segment(2, 0.6, 1.5)]
+    items[0].translated_text = "Pierwsze zdanie."
+    items[1].translated_text = "Drugie zdanie i jego ostatnie słowa."
+    anchors = [(s.id, s.start, s.end) for s in items]
+    spoken = []
+
+    class Engine:
+        def synthesize_wav(self, text, voice, output):
+            spoken.append(text)
+            duration = 1 if len(spoken) == 1 else 3.2
+            ffmpeg(
+                "-f",
+                "lavfi",
+                "-i",
+                f"sine=frequency=700:sample_rate=22050:duration={duration}",
+                output,
+            )
+
+        def synthesize(self, text, voice, output):
+            pytest.fail("Lossless synthesis is available")
+
+    monkeypatch.setattr(synthesis, "resolve_engine", lambda *_: Engine())
+    synthesis.render(job, items, None)
+
+    assert [(s.id, s.start, s.end) for s in items] == anchors
+    assert spoken == [s.translated_text for s in items]
+    assert all(s.tempo == 1.15 and s.overflow for s in items)
+    manifest = synthesis.manifest(job.job_id)
+    assert [s["translated_text"] for s in manifest] == spoken
+    assert manifest[0]["end"] <= manifest[1]["start"]
+    end = manifest[1]["end"]
+    assert end == pytest.approx(0.1 + (1 + 3.2) / 1.15, abs=0.05)
+    assert end > job.duration + 1
+    assert not list((root / "tts").glob("*.wav"))
+    for s in items:
+        preview = timing.decode(root / s.tts_file)
+        assert preview.duration_seconds == pytest.approx(s.tts_duration, abs=0.002)
+    assert (root / "mix.mp3").exists() is not video
+    for name in ["dub.mp3"] if video else ["dub.mp3", "mix.mp3"]:
+        track = timing.decode(root / name)
+        assert track.duration_seconds == pytest.approx(end, abs=0.01)
+        assert track[-100:].dBFS > -40

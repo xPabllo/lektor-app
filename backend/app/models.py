@@ -52,7 +52,7 @@ class Job(BaseModel):
     provider: str | None = None
     engine: str | None = None
     voice: str | None = None
-    max_tempo: float = 1.35
+    max_tempo: float = 1.15
     speaker_voices: dict[int, str] = Field(default_factory=dict)
 
 
@@ -92,6 +92,9 @@ LANGUAGES = {
 
 class YouTubeRequest(BaseModel):
     video_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{11}$")
+    source_lang: str | None = Field(default=None, pattern=r"^[a-z]{2,3}$")
+    voice: str = "male_voxcpm_2"
+    parent_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
 
 
 class Edit(BaseModel):
@@ -108,7 +111,7 @@ class TranslationRequest(BaseModel):
 
 
 class SpeechRequest(BaseModel):
-    engine: Literal["edge-tts", "piper", "xtts"] | None = None
+    engine: Literal["edge-tts", "piper", "xtts", "matcha"] | None = None
     speaker_voices: dict[int, str] | None = None
     voice: str | None = None
     max_tempo: float | None = Field(default=None, ge=1.0, le=4.0)

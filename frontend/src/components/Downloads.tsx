@@ -29,10 +29,10 @@ export function Downloads({
       <TrackPlayer src={url + "dub.mp3"} />
       {!!overflow && (
         <p role="alert">
-          Liczba zbyt długich zdań: {overflow}. Mogą się nakładać lub zostać
-          ucięte na końcu.{" "}
+          Wypowiedzi wykraczające poza czas napisów: {overflow}. Lektor może
+          skończyć później niż oryginał.{" "}
           <button className="link" onClick={() => go(3)}>
-            Popraw tłumaczenie
+            Dostosuj tempo
           </button>
         </p>
       )}

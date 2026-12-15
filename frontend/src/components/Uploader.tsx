@@ -20,6 +20,7 @@ import "./Uploader.css";
 import { SourceArt } from "./SourceArt";
 import { StudioStatus } from "./Header";
 import { TrackPlayer } from "./TrackPlayer";
+import { YouTubeOptions, defaultYouTubeSettings } from "./YouTubeOptions";
 
 export function Uploader({
   health,
@@ -34,6 +35,7 @@ export function Uploader({
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [video, setVideo] = useState(!!retryVideo);
+  const [settings, setSettings] = useState(defaultYouTubeSettings);
   const [url, setUrl] = useState(
     retryVideo ? "https://youtu.be/" + retryVideo : "",
   );
@@ -66,7 +68,11 @@ export function Uploader({
     try {
       const data = await api<{ job_id: string }>(
         "/jobs/youtube",
-        json({ video_id: id }),
+        json({
+          video_id: id,
+          source_lang: settings.source_lang || undefined,
+          voice: settings.voice,
+        }),
       );
       open(data.job_id, audio);
     } catch (e) {
@@ -208,7 +214,7 @@ export function Uploader({
                 <label htmlFor="video-url">Wklej link do filmu</label>
               </h2>
               <p>
-                Automatycznie przetłumaczymy napisy i wygenerujemy polski głos.
+                Po wklejeniu linku automatycznie przygotujemy polskiego lektora.
               </p>
               <div className="video-entry">
                 <div>
@@ -250,6 +256,12 @@ export function Uploader({
               </div>
             </div>
             {error && <p role="alert">{error}</p>}
+            <YouTubeOptions
+              settings={settings}
+              onChange={setSettings}
+              disabled={sending}
+              languages={health?.caption_languages || []}
+            />
             <div className="video-notes">
               <Captions size={18} />
               <span>

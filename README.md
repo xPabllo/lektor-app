@@ -2,7 +2,7 @@
 
 AI Lektor tworzy ścieżkę głosową i napisy bez kluczy API. W kroku **Źródło** wybierz **Plik audio**, aby pracować nad własnym nagraniem, lub **Link YouTube**, aby automatycznie przygotować polskiego lektora z publicznych napisów filmu.
 
-Do instalacji i pierwszego pobrania modeli potrzebujesz internetu. Po pobraniu modeli zestaw **Whisper + NLLB + Piper** obsługuje własne pliki offline. Import napisów i odtwarzanie filmu z YouTube wymagają połączenia z internetem.
+Do instalacji i pierwszego pobrania modeli potrzebujesz internetu. Po pobraniu modeli zestaw **Whisper + NLLB + Matcha v2 lub Piper** obsługuje własne pliki offline. Import napisów i odtwarzanie filmu z YouTube wymagają połączenia z internetem.
 
 ![Źródło – Plik audio](docs/upload.png)
 
@@ -49,11 +49,15 @@ Zainstaluj te same narzędzia. FFmpeg jest dostępny m.in. przez `sudo apt insta
 
 ### Link YouTube
 
-1. W kroku **Źródło** wybierz **Link YouTube**. Wklej adres filmu z publicznymi napisami. Możesz użyć adresu `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` lub `youtube.com/embed/…`. Wklejenie poprawnego linku rozpoczyna pracę automatycznie. Jeśli wpisujesz adres ręcznie, kliknij **Generuj lektora**.
-2. Aplikacja odczyta tekst i czasy napisów za pomocą biblioteki [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api). NLLB przetłumaczy tekst na polski, a Piper przeczyta go głosem **Darkman** (`pl_PL-darkman-medium`). Polskie napisy trafiają do lektora bez ponownego tłumaczenia. Przy pierwszym użyciu aplikacja pobiera modele. Możesz przerwać przygotowanie przyciskiem **Anuluj**.
+1. W kroku **Źródło** wybierz **Link YouTube**. Przed wklejeniem adresu możesz wybrać **Język oryginału** i posłuchać głosu przez **Próbkę**. Wklej adres filmu z publicznymi napisami. Możesz użyć adresu `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` lub `youtube.com/embed/…`. Wklejenie poprawnego linku rozpoczyna pracę automatycznie. Jeśli wpisujesz adres ręcznie, kliknij **Generuj lektora**.
+2. Aplikacja odczyta tekst i czasy napisów za pomocą biblioteki [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api). NLLB przetłumaczy tekst na polski, a **Matcha v2** przeczyta go wybranym głosem. Domyślnie aplikacja używa męskiego głosu Matcha. Polskie napisy trafiają do lektora bez ponownego tłumaczenia. Przy pierwszym użyciu aplikacja pobiera modele. Możesz przerwać przygotowanie przyciskiem **Anuluj**.
 3. Po wygenerowaniu ścieżki otworzy się odtwarzacz YouTube. Aplikacja spróbuje rozpocząć odtwarzanie. Jeśli przeglądarka je zablokuje, kliknij **Odtwórz z lektorem**. Steruj filmem w odtwarzaczu. Pauza, wznowienie i przewijanie sterują również głosem.
 4. Aby poprawić tekst, wybierz krok **Transkrypcja** lub **Tłumaczenie** i zapisz zmiany. Po poprawieniu przekładu przejdź do kroku **Lektor**, kliknij **Regeneruj** przy zmienionym zdaniu lub wygeneruj całość ponownie. Możesz też wybrać inny język, dostawcę tłumaczenia lub głos.
 5. Nad odtwarzaczem kliknij **Pobierz pliki**. W kroku **Pobierz** znajdziesz ścieżkę lektora `dub.mp3`, napisy `original.srt` i `translated.srt` oraz tekst `transcript.txt`.
+
+**Jeśli język napisów jest nieprawidłowy**, pod odtwarzaczem lub w kroku **Transkrypcja** wybierz **Zmień język**. Ustaw język i głos, a następnie kliknij **Pobierz napisy i wygeneruj**. Powstanie oddzielna wersja z nowym tekstem. Przycisk **Wygeneruj ponownie** pozostawia źródło bez zmian. W trybie automatycznym aplikacja sprawdza metadane domyślnej ścieżki audio. Gdy nie może rozstrzygnąć, który język jest oryginalny, może być potrzebny ręczny wybór.
+
+Pod odtwarzaczem możesz rozwinąć pełny tekst z tłumaczeniem. Lektor czyta całą wypowiedź, również po zakończeniu filmu, jeśli wymaga tego długość polskiego nagrania. Kompletność transkrypcji zależy od publicznych napisów. Jeśli brakuje w nich wypowiedzi, możesz wczytać własne nagranie i rozpoznać mowę za pomocą Whispera.
 
 Film jest odtwarzany przez oficjalny odtwarzacz YouTube. Aplikacja nie pobiera obrazu ani dźwięku z YouTube. Z tego powodu dla samego linku niedostępne są odsłuch oryginału po kliknięciu czasu, miks z oryginałem, rozpoznawanie mówców i XTTS. Jeśli potrzebujesz tych funkcji, wybierz **Plik audio** i użyj własnego nagrania.
 
@@ -62,8 +66,8 @@ Film jest odtwarzany przez oficjalny odtwarzacz YouTube. Aplikacja nie pobiera o
 1. Wybierz **Plik audio**. Przeciągnij nagranie, wybierz je z dysku lub wklej skopiowany plik skrótem Ctrl+V, jeśli przeglądarka obsługuje wklejanie plików. Obsługiwane formaty to MP3, WAV, M4A i OGG do 200 MB. Przycisk **Użyj przykładu** wczyta [demo.mp3](samples/demo.mp3) z około 21 sekundami angielskiej mowy. Uruchom transkrypcję z automatycznym językiem i modelem Small.
 2. Klikaj czasy, aby odsłuchać fragmenty. Popraw tekst i wybierz **Zapisz zmiany**. W drugim zdaniu próbki chodzi o łódź, czyli *boat*. Do projektu wrócisz przez **Historię** albo adres z identyfikatorem po `#`.
 3. Przejdź do tłumaczenia. Wybierz **Polski**, dostawcę **NLLB** i kliknij **Tłumacz**. Przy pierwszym użyciu model `facebook/nllb-200-distilled-600M` pobiera ponad 2 GB danych. Popraw przekład w prawej kolumnie.
-4. Przejdź do lektora. Wybierz **Piper** i głos **Gosia** lub **Darkman**. Odsłuchaj próbkę i wygeneruj ścieżkę. Alternatywnie użyj domyślnego Edge TTS z głosami Zofia i Marek. Maksymalne przyspieszenie domyślnie wynosi 1,35×.
-5. Odsłuchaj MP3 i pobierz pliki. Pomarańczowe ostrzeżenia oznaczają zbyt długie zdania. Wróć do kroku **Lektor**, skróć przekład i kliknij **Regeneruj** przy poprawionym zdaniu. Gdy poprawiasz kilka zdań, możesz wygenerować całość ponownie.
+4. W kroku **Lektor** wybierz głos i odsłuchaj próbkę. Dla języka polskiego domyślny jest lokalny silnik **Matcha v2** z głosem męskim lub żeńskim. Dostępne są również **Piper** z głosami Gosia i Darkman oraz **Edge TTS** z głosami Zofia i Marek. Maksymalne przyspieszenie w nowych projektach wynosi domyślnie 1,15×. Ustaw 1,00×, aby wyłączyć przyspieszanie.
+5. Odsłuchaj MP3 i pobierz pliki. Pomarańczowe ostrzeżenia wskazują wypowiedzi, które wykraczają poza czas napisów. Aplikacja przesuwa kolejne wypowiedzi, a kiedy pojawia się przerwa, wraca do synchronizacji. Przy dłuższym przekładzie MP3 może trwać dłużej niż oryginał.
 6. Opcjonalnie otwórz **YouTube** i podaj link do tej samej wersji filmu, z której pochodzi nagranie. Ten krok odtwarza gotowego lektora z filmem. Nie wymaga publicznych napisów i nie uruchamia tłumaczenia od początku.
 
 ![Korekta transkrypcji i polskiego przekładu](docs/translation.png)
@@ -86,7 +90,6 @@ Otwórz **Historię** w prawym górnym rogu. Na małym ekranie służy do tego i
 
 - **Miks MP3** powstaje przy pracy z własnym plikiem audio. Drugi plik, `mix.mp3`, zawiera oryginał ustawiony na 25% amplitudy i głos lektora.
 - **Rozpoznaj mówców** w kroku Lektor pobiera przy pierwszej analizie model WeSpeaker (około 27 MB). Zaznacz **Przypisz głosy do mówców**, dobierz głosy i wygeneruj całość. Model grupuje wypowiedzi według podobieństwa głosu. Nie rozpoznaje tożsamości osób.
-- **Skróć tłumaczenie** pojawia się po ustawieniu klucza OpenAI. Po kliknięciu bieżące tłumaczenie trafia do usługi OpenAI. Propozycję zobaczysz w tabeli, gdzie możesz ją poprawić przed zapisaniem. Potem ponownie wygeneruj zmienione zdanie.
 - **XTTS-v2** wymaga dodatkowych zależności i własnego lokalnego katalogu z modelem. [Instrukcja XTTS](docs/XTTS.md) opisuje sposób konfiguracji. Używaj tylko nagrań, do których masz odpowiednie uprawnienia.
 
 ### Próbka z dwiema osobami
@@ -104,7 +107,7 @@ Plik `.env` jest opcjonalny. Aby zmienić ustawienia, skopiuj `.env.example` do 
 | `OPENAI_API_KEY` | Udostępnia tłumaczenie z kontekstem sąsiednich zdań |
 | `OPENAI_MODEL` | Domyślnie `gpt-4o-mini` |
 
-Whisper i NLLB używają pamięci podręcznej Hugging Face. Piper odkłada pobrane głosy w `data/models/piper`. Stan, teksty i wygenerowane nagrania pozostają lokalnie w `data/jobs/<job_id>/`. Przy wgraniu pliku katalog zawiera też oryginał i znormalizowany WAV. Przy wklejeniu linku backend używa identyfikatora filmu do odczytu publicznych napisów, a przeglądarka łączy się z YouTube podczas odtwarzania. Zatrzymaj serwer przed usunięciem niepotrzebnego katalogu zadania.
+Whisper, NLLB i [Matcha-TTS-PL-Edge-v2](https://huggingface.co/machinekind/Matcha-TTS-PL-Edge-v2) używają pamięci podręcznej Hugging Face. Każdy głos Matcha pobiera przy pierwszym użyciu około 89 MB plików ONNX i konfiguracji. Aplikacja korzysta z modeli Machinekind z [licencją CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) oraz z kolejności symboli fonetycznych Matcha-TTS (Shivam Mehta i współautorzy) z polskimi rozszerzeniami Machinekind. [Informacje o autorach i źródłach danych](https://huggingface.co/machinekind/Matcha-TTS-PL-Edge-v2/blob/main/ATTRIBUTION.md) znajdują się w repozytorium modelu. Wagi są pobierane osobno. Piper odkłada pobrane głosy w `data/models/piper`. Stan, teksty i wygenerowane nagrania pozostają lokalnie w `data/jobs/<job_id>/`. Przy wgraniu pliku katalog zawiera też oryginał i znormalizowany WAV. Przy wklejeniu linku backend używa identyfikatora filmu do odczytu publicznych napisów, a przeglądarka łączy się z YouTube podczas odtwarzania. Zatrzymaj serwer przed usunięciem niepotrzebnego katalogu zadania.
 
 Aplikacja automatycznie zakłada lokalną bazę SQLite w `data/history.sqlite3`. Baza przechowuje m.in. nazwy, daty, źródła, statusy i relacje między wersjami. Przy uruchomieniu aplikacja odczytuje także wcześniejsze projekty. Kopię zapasową zrób po zatrzymaniu serwera, zachowując razem plik bazy i katalog `data/jobs/`. Kolejne wersje zajmują miejsce na dysku. Pliki bazy i projekty są wykluczone z Git.
 
@@ -123,12 +126,12 @@ flowchart TD
     Q -->|link YouTube| C[Publiczne napisy + znaczniki czasu]
     C --> FS
     C --> PL[NLLB na polski]
-    PL --> D[Piper Darkman]
+    PL --> D[Matcha v2 / Piper]
     D --> M
     API <-->|korekta i eksport| FS
     Q --> TR[NLLB / DeepL / OpenAI]
     TR --> FS
-    Q --> T[Edge TTS / Piper / opcjonalnie XTTS]
+    Q --> T[Matcha v2 / Edge TTS / Piper / opcjonalnie XTTS]
     T --> M[FFmpeg atempo + pydub + loudnorm]
     M --> FS
     API -->|manifest i audio| A[Web Audio]
@@ -154,7 +157,7 @@ npm.cmd run build
 Pop-Location
 ```
 
-Testy domyślne nie pobierają modeli. Testy integracyjne korzystają z prawdziwego Whispera, NLLB, WeSpeaker i obu polskich głosów Piper. Poniżej używamy modelu Small. Pominięcie zmiennej wybiera Tiny.
+Testy domyślne nie pobierają modeli. Testy integracyjne korzystają z prawdziwego Whispera, NLLB, WeSpeaker, obu głosów Matcha i obu polskich głosów Piper. Poniżej używamy modelu Small. Pominięcie zmiennej wybiera Tiny.
 
 ```powershell
 $env:TEST_WHISPER_MODEL = "small"
@@ -182,4 +185,4 @@ Próbka `demo.mp3` jest niezależnym nagraniem. Może posłużyć do sprawdzenia
 - Aplikacja jest lokalna, dla jednego użytkownika. Nie udostępniaj portów publicznie. Używaj jednego procesu Uvicorna. Po przerwaniu serwera uruchom ponownie niedokończony krok.
 - Jeśli aplikacja zgłasza brak FFmpeg, otwórz nowy terminal po instalacji i sprawdź PATH. Jeśli model nie został jeszcze pobrany, połącz się z internetem i powtórz krok. Dla języka japońskiego dostępna jest synteza Edge TTS.
 - Długie nagrania wymagają pamięci na zdekodowane próbki, zwłaszcza w trybie YouTube. Limit rozmiaru dotyczy skompresowanego pliku. Opóźnienia Bluetooth, obciążenie komputera i ograniczenia osadzania filmu mogą wpływać na odtwarzanie.
-- Rozpoznawanie i tłumaczenie mogą mylić słowa. Po poprawce oryginału sprawdź również przekład. Duże przepełnienie może skrócić końcówkę gotowej ścieżki. Podświetlanie słów jest przybliżone.
+- Rozpoznawanie i tłumaczenie mogą mylić słowa. Po poprawce oryginału sprawdź również przekład. Jeśli przekład jest dłuższy, kolejne kwestie mogą rozpocząć się później. Podświetlanie słów jest przybliżone.

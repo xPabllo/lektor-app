@@ -159,9 +159,7 @@ def test_generate_and_regenerate(client, project, monkeypatch):
     assert calls == ["Hej!", "Pa!", "Do jutra."]
 
 
-def test_speakers_and_shortening(client, project, monkeypatch):
-    from pydantic import SecretStr
-
+def test_speakers_and_voices(client, project, monkeypatch):
     from app.audio.ffmpeg_utils import ffmpeg
 
     client.put(
@@ -175,13 +173,7 @@ def test_speakers_and_shortening(client, project, monkeypatch):
     assert client.post(project + "/diarize").status_code == 202
     assert wait(client, project)["stage"] == "translated"
     assert [s["speaker"] for s in client.get(project + "/segments").json()] == [1, 2]
-    monkeypatch.setattr(settings, "openai_api_key", None)
-    short = project + "/segments/1/shorten"
-    assert client.post(short).status_code == 422
-    monkeypatch.setattr(settings, "openai_api_key", SecretStr("test"))
-    monkeypatch.setattr("app.translate.openai_tr.shorten", lambda text, target: "Cześć!")
-    assert client.post(short).json() == {"translated_text": "Cześć!"}
-    assert client.get(project + "/segments").json()[0]["translated_text"] == "Witaj, świecie."
+    assert client.post(project + "/segments/1/shorten").status_code == 404
     used = []
 
     class Engine:
@@ -248,8 +240,8 @@ def test_youtube_auto_dub(client, monkeypatch, language):
     assert state["progress"] == 100 and not state["automatic"]
     assert state["video_id"] == VIDEO_ID and state["duration"] == 4
     assert state["source_lang"] == language and state["target_lang"] == "pl"
-    assert state["engine"] == "piper"
-    captions.assert_called_once_with(VIDEO_ID)
+    assert state["engine"] == "matcha"
+    captions.assert_called_once_with(VIDEO_ID, None)
     transcribe.assert_not_called()
     if language == "en":
         assert state["provider"] == "nllb"
@@ -259,7 +251,7 @@ def test_youtube_auto_dub(client, monkeypatch, language):
         ]
     else:
         translator.translate.assert_not_called()
-    assert speech == [(text, "pl_PL-darkman-medium") for text in polish]
+    assert speech == [(text, "male_voxcpm_2") for text in polish]
     manifest = client.get(url + "/manifest").json()
     assert [s["text"] for s in manifest] == original
     assert [s["translated_text"] for s in manifest] == polish
@@ -302,7 +294,7 @@ def test_youtube_unavailable_captions(client, monkeypatch):
 def test_youtube_cancellation_during_caption_fetch(client, monkeypatch):
     started, release = Event(), Event()
 
-    def fetch(video_id):
+    def fetch(video_id, source_lang):
         started.set()
         assert release.wait(timeout=5)
         return [Segment(id=1, start=1, end=2, text="Hello!")], "en"
@@ -324,3 +316,64 @@ def test_youtube_cancellation_during_caption_fetch(client, monkeypatch):
     assert client.get(url + "/segments").json() == []
     assert client.post(url + "/cancel").status_code == 409
     translator.assert_not_called()
+
+
+def test_youtube_reimport_is_versioned_and_uses_selected_language_and_voice(client, monkeypatch):
+    from app.audio.ffmpeg_utils import ffmpeg
+
+    def captions(video_id, language):
+        source = language or "en"
+        return [
+            Segment(id=1, start=0.1, end=2, text="Witaj!" if source == "pl" else "Hello!")
+        ], source
+
+    class Engine:
+        def synthesize(self, text, voice, output):
+            ffmpeg("-f", "lavfi", "-i", "sine=frequency=300:duration=1", output)
+
+    monkeypatch.setattr("app.youtube.fetch_captions", captions)
+    monkeypatch.setattr("app.synthesis.get_engine", lambda _: Engine())
+    translator = Mock()
+    translator.translate.return_value = "Cześć!"
+    monkeypatch.setattr("app.translation.get_translator", lambda _: translator)
+    url = start_youtube(client)
+    parent = wait(client, url)
+    assert parent["stage"] == "done"
+    before = client.get(url + "/segments").json()
+    response = client.post(
+        "/api/jobs/youtube",
+        json={
+            "video_id": VIDEO_ID,
+            "source_lang": "pl",
+            "voice": "pl_PL-gosia-medium",
+            "parent_id": parent["job_id"],
+        },
+    )
+    assert response.status_code == 202
+    child = wait(client, "/api/jobs/" + response.json()["job_id"])
+    assert (
+        child["stage"] == "done"
+        and child["engine"] == "piper"
+        and child["voice"] == "pl_PL-gosia-medium"
+    )
+    assert child["parent_id"] == parent["job_id"] and child["version"] == 2
+    assert child["source_lang"] == "pl" and parent["source_lang"] == "en"
+    assert translator.translate.call_count == 1
+    assert client.get(url + "/segments").json() == before
+    assert (
+        client.post(
+            "/api/jobs/youtube", json={"video_id": "test-video2", "parent_id": parent["job_id"]}
+        ).status_code
+        == 409
+    )
+    for invalid in [
+        {"source_lang": "zz"},
+        {"source_lang": "https://bad"},
+        {"voice": "../file"},
+        {"voice": "pl-PL-MarekNeural"},
+    ]:
+        assert (
+            client.post("/api/jobs/youtube", json={"video_id": VIDEO_ID, **invalid}).status_code
+            == 422
+        )
+    assert client.get("/api/history").json()["total"] == 2

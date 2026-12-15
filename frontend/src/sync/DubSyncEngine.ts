@@ -17,9 +17,17 @@ export interface SyncSettings {
 
 interface Player {
   getCurrentTime(): number;
+  getDuration?(): number;
   setVolume(value: number): void;
   getPlayerState(): number;
   getPlaybackRate(): number;
+}
+
+interface Scheduled {
+  cue: Cue;
+  when: number;
+  offset: number;
+  rate: number;
 }
 
 const ENDED = 0;
@@ -40,11 +48,12 @@ export function currentCue(items: Cue[], t: number): Cue | null {
 export class DubSyncEngine {
   private readonly gain: GainNode;
   private readonly timer: ReturnType<typeof setInterval>;
-  private readonly sources = new Set<AudioBufferSourceNode>();
+  private readonly sources = new Map<AudioBufferSourceNode, Scheduled>();
   private previous: { media: number; audio: number; rate: number } | null =
     null;
   private cursor = 0;
-  private finishing = false;
+  private tailAt: number | null = null;
+  private scheduledUntil = 0;
   private volume: number | null = null;
   private destroyed = false;
 
@@ -56,7 +65,19 @@ export class DubSyncEngine {
     private settings: SyncSettings,
     private readonly onCue: (cue: Cue | null, t: number) => void,
   ) {
-    this.cues = [...cues].sort((a, b) => a.start - b.start);
+    // Older projects may overlap. The browser's decoded MP3 lengths can also
+    // differ slightly from the server measurements. Reclaim any delay in gaps.
+    let end = 0;
+    this.cues = [...cues]
+      .sort((a, b) => a.start - b.start)
+      .map((cue) => {
+        const start = Math.max(end, cue.start);
+        const duration = buffers.get(cue.id)?.duration ?? cue.duration;
+        end = start + duration;
+        if (start === cue.start && end === cue.end && duration === cue.duration)
+          return cue;
+        return { ...cue, start, end, duration };
+      });
     this.gain = context.createGain();
     this.gain.gain.value = settings.dubVolume / 100;
     this.gain.connect(context.destination);
@@ -68,26 +89,30 @@ export class DubSyncEngine {
   }
 
   private stopSources() {
-    for (const source of this.sources) {
+    for (const source of this.sources.keys()) {
       source.onended = null;
       source.stop();
       source.disconnect();
     }
     this.sources.clear();
     this.previous = null;
-    this.finishing = false;
+    this.tailAt = null;
+    this.scheduledUntil = 0;
     this.cursor = 0;
   }
 
-  private schedule(t: number, now: number, rate: number) {
+  private schedule(t: number, now: number, rate: number, throughEnd = false) {
+    const entering = !this.previous;
     // The cursor advances once per cue per uninterrupted playback run.
     while (this.cursor < this.cues.length) {
       const cue = this.cues[this.cursor];
-      if (cue.start > t + LOOKAHEAD * rate) break;
+      if (!throughEnd && cue.start > t + LOOKAHEAD * rate) break;
       this.cursor++;
-      if (cue.end <= t) continue;
+      if (entering && cue.end <= t) continue;
       const buffer = this.buffers.get(cue.id);
-      const offset = Math.max(0, t - cue.start);
+      // Enter at an offset only on a real seek/resume. A late timer must
+      // never discard the beginning of a sentence in continuous playback.
+      const offset = entering ? Math.max(0, t - cue.start) : 0;
       if (!buffer || offset >= buffer.duration) continue;
       const source = this.context.createBufferSource();
       source.buffer = buffer;
@@ -97,8 +122,14 @@ export class DubSyncEngine {
         this.sources.delete(source);
         source.disconnect();
       };
-      source.start(now + Math.max(0, cue.start - t) / rate, offset);
-      this.sources.add(source);
+      const when = Math.max(
+        now,
+        now + (cue.start - t) / rate,
+        this.scheduledUntil,
+      );
+      source.start(when, offset);
+      this.scheduledUntil = when + (buffer.duration - offset) / rate;
+      this.sources.set(source, { cue, when, offset, rate });
     }
   }
 
@@ -120,9 +151,8 @@ export class DubSyncEngine {
     if (this.destroyed) return;
     const t = this.player.getCurrentTime() + this.settings.offset;
     const now = this.context.currentTime;
-    const cue = currentCue(this.cues, t);
     if (state === PLAYING) {
-      if (this.finishing) this.stopSources();
+      if (this.tailAt !== null) this.stopSources();
       const rate = this.player.getPlaybackRate() || 1;
       const prev = this.previous;
       if (prev) {
@@ -133,22 +163,50 @@ export class DubSyncEngine {
       }
       this.schedule(t, now, rate);
       this.previous = { media: t, audio: now, rate };
-    } else if (this.previous) {
-      // Let the last syllables of an already playing line finish at the natural end.
-      // Pausing, buffering and seeking must still cut the audio immediately.
+    } else if (state === ENDED && this.previous) {
       const { media, audio, rate } = this.previous;
-      this.finishing =
-        state === ENDED &&
-        cue !== null &&
-        cue === this.cues.at(-1) &&
-        media >= cue.start &&
-        Math.abs(t - media) < SEEK_THRESHOLD &&
-        (cue.end - media) / rate <= 1 &&
-        now - audio <= 1;
-      if (!this.finishing) this.stopSources();
+      const duration = this.player.getDuration?.();
+      const expected = Math.min(
+        media + (now - audio) * rate,
+        duration ? duration + this.settings.offset : Infinity,
+      );
+      const position = t - this.settings.offset;
+      // stopVideo can also report ENDED. A jump or an early stop must not
+      // trigger the remaining narration. The natural end freezes the film clock.
+      if (
+        position > 0 &&
+        Math.abs(t - expected) <= SEEK_THRESHOLD &&
+        (!duration || Math.abs(position - duration) <= SEEK_THRESHOLD)
+      ) {
+        this.tailAt = t;
+        this.schedule(t, now, rate, true);
+        this.previous = null;
+      } else {
+        this.stopSources();
+      }
+    } else if (
+      this.previous ||
+      (this.tailAt !== null &&
+        (state !== ENDED || Math.abs(t - this.tailAt) > SEEK_THRESHOLD))
+    ) {
+      this.stopSources();
     }
-    this.adjustVolume(state === PLAYING && cue !== null);
-    this.onCue(cue, t);
+
+    // Follow the actual source clock through delayed starts and past the last
+    // video frame. Never repeat the final subtitle while ENDED keeps polling.
+    for (const { cue, when, offset, rate } of this.sources.values()) {
+      const elapsed = offset + (now - when) * rate;
+      if (now >= when && elapsed < cue.duration) {
+        this.adjustVolume(true);
+        this.onCue(cue, cue.start + elapsed);
+        return;
+      }
+    }
+    this.adjustVolume(false);
+    this.onCue(
+      state === PLAYING || state === ENDED ? null : currentCue(this.cues, t),
+      t,
+    );
   }
 
   update(settings: SyncSettings) {

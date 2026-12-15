@@ -7,7 +7,7 @@ import {
   RotateCw,
   CornerUpLeft,
 } from "lucide-react";
-import { api, json, time } from "./api/client";
+import { time } from "./api/client";
 import { SoundField } from "./components/SoundField";
 import { Header, StudioStatus } from "./components/Header";
 import { Steps } from "./components/Steps";
@@ -16,6 +16,7 @@ import { LanguagePicker } from "./components/LanguagePicker";
 import { SegmentTable } from "./components/SegmentTable";
 import { VoicePicker, type VoiceSettings } from "./components/VoicePicker";
 import { YouTubeDub } from "./components/YouTubeDub";
+import { ChangeCaptions } from "./components/YouTubeOptions";
 import { Downloads } from "./components/Downloads";
 import { useProject } from "./useProject";
 import { PlaybackLevel } from "./playbackLevel";
@@ -54,6 +55,7 @@ export default function App() {
     resume,
     renamed,
     regenerate,
+    reimport,
     cancel,
     takeAudio,
     change,
@@ -91,13 +93,14 @@ export default function App() {
     );
   }, [job?.target_lang, job?.provider, health]);
   const [voice, setVoice] = useState<VoiceSettings>({
-    engine: "edge-tts",
+    engine: "matcha",
     voice: "",
-    max_tempo: 1.35,
+    max_tempo: 1.15,
   });
   const {
     job_id,
     engine,
+    target_lang,
     voice: selectedVoice,
     max_tempo,
     speaker_voices,
@@ -110,9 +113,9 @@ export default function App() {
         return;
       }
       setVoice({
-        engine: engine || "edge-tts",
+        engine: engine || (target_lang === "pl" ? "matcha" : "edge-tts"),
         voice: selectedVoice || "",
-        max_tempo: max_tempo ?? 1.35,
+        max_tempo: max_tempo ?? 1.15,
         speaker_voices,
       });
     }
@@ -120,6 +123,7 @@ export default function App() {
     job_id,
     engine,
     selectedVoice,
+    target_lang,
     max_tempo,
     speaker_voices,
     pending,
@@ -135,6 +139,14 @@ export default function App() {
       return;
     run("/translate", { target_lang: target, provider });
   }
+  const captions = job?.video_id && (
+    <ChangeCaptions
+      job={job}
+      disabled={saving}
+      languages={health?.caption_languages || []}
+      onImport={reimport}
+    />
+  );
   const running = loading || pending;
   const start = !running && (!step || !job);
   const pageTitle = running
@@ -287,11 +299,13 @@ export default function App() {
                     videoId={job.video_id}
                     takeAudio={takeAudio}
                   />
+                  {captions}
                   {job.video_id && items.some((s) => s.overflow) && (
                     <p role="alert">
-                      Niektóre zdania są dłuższe niż czas w napisach.{" "}
+                      Aby przeczytać pełny tekst, lektor może skończyć później
+                      niż film.{" "}
                       <button className="link" onClick={() => go(3)}>
-                        Popraw tłumaczenie lub tempo
+                        Dostosuj tempo
                       </button>
                     </p>
                   )}
@@ -305,6 +319,7 @@ export default function App() {
                 />
               ) : (
                 <div className="panel">
+                  {step === 1 && captions}
                   {step === 3 && (
                     <VoicePicker
                       linkOnly={!!job.video_id}
@@ -353,24 +368,6 @@ export default function App() {
                     change={change}
                     disabled={saving}
                     translated={!!job.target_lang}
-                    shorten={
-                      health?.providers.includes("openai")
-                        ? (id) =>
-                            perform(async (saved, savedBase) => {
-                              const item = saved.find((s) => s.id === id)!;
-                              const draft = await api<{
-                                translated_text: string;
-                              }>(
-                                savedBase + "/segments/" + id + "/shorten",
-                                json({}),
-                              );
-                              change({
-                                ...item,
-                                translated_text: draft.translated_text,
-                              });
-                            })
-                        : undefined
-                    }
                     regenerate={
                       step === 3 && job.engine
                         ? (id) => run("/segments/" + id + "/tts", voice)

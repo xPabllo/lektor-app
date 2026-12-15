@@ -4,6 +4,7 @@ export interface Health {
   message: string | null;
   whisper_model: string;
   providers: string[];
+  caption_languages: string[];
   xtts: boolean;
 }
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {

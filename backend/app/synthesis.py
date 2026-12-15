@@ -29,6 +29,8 @@ EXAMPLES = {
 
 
 def catalog(engine: str, lang: str) -> dict[str, str]:
+    if engine == "matcha" and lang == "pl":
+        return voices(engine, lang)
     if engine == "xtts" and xtts_engine.available() and lang in xtts_engine.LANGUAGES:
         return {"original": "Głos z nagrania"}
     if engine not in {"edge-tts", "piper"} or lang not in EXAMPLES:
@@ -80,20 +82,29 @@ def render(job: Job, items: list[Segment], seg_id: int | None) -> None:
     root = storage.directory(job.job_id)
     engine = resolve_engine(job.engine or "edge-tts", job.target_lang or "pl", job.job_id)
     selected = [(i, s) for i, s in enumerate(items) if seg_id in (None, s.id)]
-    # Captions may extend right up to the end of the video.
-    last_padding = 0.0 if job.video_id else 1.0
+    # Use any remaining silence before speeding up the final utterance.
+    last_padding = max(0.0 if job.video_id else 1.0, job.duration - items[-1].end)
     jobs.report(job, 1, "Generowanie głosu lektora…")
     # Keep the previous version intact until synthesis and mixing succeed.
     with TemporaryDirectory(dir=root) as temp:
         work = Path(temp)
         (work / "tts").mkdir()
+        if hasattr(type(engine), "synthesize_wav"):
+            synthesize, raw = engine.synthesize_wav, work / "raw.wav"
+        else:
+            synthesize, raw = engine.synthesize, work / "raw.mp3"
         for count, (index, s) in enumerate(selected, 1):
-            raw = work / "raw.mp3"
             voice = job.speaker_voices.get(s.speaker or 0, job.voice or "")
-            engine.synthesize(s.translated_text, voice, raw)
+            synthesize(s.translated_text, voice, raw)
             s.tts_file = f"tts/seg_{s.id:04d}.mp3"
             timing.fit(
-                items, index, raw, work / s.tts_file, job.max_tempo, last_padding=last_padding
+                items,
+                index,
+                raw,
+                work / s.tts_file,
+                job.max_tempo,
+                last_padding=last_padding,
+                pcm=(work / s.tts_file).with_suffix(".wav"),
             )
             jobs.report(job, max(1, int(90 * count / len(selected))))
         complete = all(s.tts_file for s in items)
@@ -103,16 +114,12 @@ def render(job: Job, items: list[Segment], seg_id: int | None) -> None:
                 if s.tts_file and not (work / s.tts_file).exists():
                     shutil.copyfile(root / s.tts_file, work / s.tts_file)
             timing.schedule(items, last_padding=last_padding)
-            duration = job.duration
-            if job.video_id:
-                # The last caption is not a hard limit on the exported voice track.
-                voice_end = max((s.playback_start or s.start) + s.tts_duration for s in items)
-                duration = max(duration, voice_end)
-            mixer.mix(items, work, duration, work / "dub.mp3")
-            if not job.video_id:
+            normalized = work / "dub.wav" if not job.video_id else None
+            mixer.mix(items, work, job.duration, work / "dub.mp3", normalized=normalized)
+            if normalized is not None:
                 jobs.report(job, 97, "Łączenie lektora z oryginałem…")
                 source = root / ("original" + Path(job.filename).suffix.lower())
-                mixer.with_original(source, work / "dub.mp3", work / "mix.mp3")
+                mixer.with_original(source, normalized, work / "mix.mp3")
         with storage.lock:
             jobs.check_cancelled(job)
             (root / "tts").mkdir(exist_ok=True)
@@ -163,7 +170,9 @@ def start(job_id: str, options: SpeechRequest, seg_id: int | None = None) -> dic
             raise HTTPException(409, "Najpierw przetłumacz wszystkie segmenty.")
         if seg_id is not None and not any(s.id == seg_id for s in items):
             raise HTTPException(404, "Nie znaleziono segmentu.")
-        engine = options.engine or job.engine or "edge-tts"
+        engine = (
+            options.engine or job.engine or ("matcha" if job.target_lang == "pl" else "edge-tts")
+        )
         if job.video_id and engine == "xtts":
             raise HTTPException(422, "Klonowanie głosu wymaga własnego pliku audio.")
         allowed = catalog(engine, job.target_lang)

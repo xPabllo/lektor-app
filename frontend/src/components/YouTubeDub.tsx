@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link2, Mic, MicOff, Play, RotateCcw, Youtube } from "lucide-react";
-import { api } from "../api/client";
+import { api, time } from "../api/client";
 import { youtubeId } from "../sync/youtubeId";
 import { createPlayer, type YTPlayer } from "../sync/youtube";
 import {
@@ -19,7 +19,7 @@ interface Caption {
 function Karaoke({ cue, t }: Caption) {
   if (!cue)
     return <div className="caption muted">Tu pojawi się aktualne zdanie.</div>;
-  const words = cue.translated_text.split(/\s+/);
+  const words = cue.translated_text.match(/\s*\S+\s*/gu) ?? [];
   const current = Math.floor(
     (Math.max(0, t - cue.start) / cue.duration) * words.length,
   );
@@ -28,12 +28,60 @@ function Karaoke({ cue, t }: Caption) {
       <p>
         {words.map((word, i) => (
           <span key={i} className={i <= current ? "sung" : ""}>
-            {word}{" "}
+            {word}
           </span>
         ))}
       </p>
       <small>{cue.text}</small>
     </div>
+  );
+}
+
+function Transcript({ base }: { base: string }) {
+  const [open, setOpen] = useState(false);
+  const [items, setItems] = useState<Cue[]>();
+  const [error, setError] = useState("");
+
+  // Reading is independent of the iframe and requires no audio download.
+  useEffect(() => {
+    if (!open || items) return;
+    const request = new AbortController();
+    setError("");
+    api<Cue[]>(base + "/manifest", { signal: request.signal })
+      .then((rows) => {
+        if (!request.signal.aborted) setItems(rows);
+      })
+      .catch((e: Error) => {
+        if (!request.signal.aborted) setError(e.message);
+      });
+    return () => request.abort();
+  }, [base, open, items]);
+
+  return (
+    <details
+      className="dub-transcript"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>Pełny tekst i tłumaczenie</summary>
+      {open &&
+        (error ? (
+          <div role="alert">{error}</div>
+        ) : !items ? (
+          <p role="status">Wczytywanie tekstu…</p>
+        ) : (
+          <ol aria-label="Oryginał i tłumaczenie" tabIndex={0}>
+            {items.map((cue) => (
+              <li key={cue.id}>
+                <span>{time(cue.start)}</span>
+                <div>
+                  <p>{cue.translated_text}</p>
+                  <small>{cue.text}</small>
+                </div>
+              </li>
+            ))}
+          </ol>
+        ))}
+    </details>
   );
 }
 
@@ -343,8 +391,10 @@ export function YouTubeDub({ base, videoId, takeAudio }: Props) {
         />
         <p className="hint">
           Steruj filmem w odtwarzaczu YouTube. Lektor reaguje na pauzę,
-          wznowienie i przewijanie.
+          wznowienie i przewijanie. Po końcu filmu lektor dokończy wypowiedź.
+          Możesz go wyłączyć w każdej chwili.
         </p>
+        <Transcript key={base} base={base} />
       </section>
     );
   }
@@ -388,6 +438,7 @@ export function YouTubeDub({ base, videoId, takeAudio }: Props) {
       </p>
       {error && <p role="alert">{error}</p>}
       {video.id && <Player key={video.version} id={video.id} base={base} />}
+      <Transcript key={base} base={base} />
     </section>
   );
 }

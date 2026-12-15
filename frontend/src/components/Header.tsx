@@ -139,9 +139,10 @@ export function Header({
           <p>
             <strong>Wklej link do filmu na YouTube.</strong> Jeśli napisy są
             dostępne, aplikacja automatycznie przygotuje polskiego lektora
-            zsynchronizowanego z filmem. Domyślnie NLLB tłumaczy napisy, a Piper
-            czyta je głosem Darkman. Aplikacja nie pobiera obrazu ani dźwięku z
-            YouTube.
+            zsynchronizowanego z filmem. Domyślnie NLLB tłumaczy napisy, a
+            Matcha v2 czyta je po polsku. Możesz wybrać język oryginału przed
+            wklejeniem linku lub zmienić go pod odtwarzaczem. Aplikacja nie
+            pobiera obrazu ani dźwięku z YouTube.
           </p>
           <p>
             <strong>Wgraj własne nagranie.</strong> Kliknij zdanie, aby poprawić

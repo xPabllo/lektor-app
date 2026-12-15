@@ -110,8 +110,7 @@ class XttsEngine:
                     self._render(_load(ROOT / folder), text, sample, wav)
             except (ImportError, OSError, RuntimeError, AssertionError, ValueError, KeyError) as e:
                 raise ValueError(
-                    "XTTS nie wygenerował głosu. Sprawdź model i zależności w docs/XTTS.md. "
-                    "Jeśli błąd dotyczy jednego zdania, skróć tekst."
+                    "XTTS nie wygenerował głosu. Sprawdź model i zależności w docs/XTTS.md lub wybierz inny silnik."
                 ) from e
             ffmpeg("-i", wav, "-c:a", "libmp3lame", "-b:a", "96k", encoded)
             encoded.replace(output)

@@ -1,8 +1,11 @@
 import logging
+import re
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
 from typing import TYPE_CHECKING
+
+from .parts import combine, sentences
 
 if TYPE_CHECKING:
     from transformers import NllbTokenizerFast, PreTrainedModel
@@ -83,6 +86,8 @@ LANGUAGES = {
     "mt": "mlt_Latn",
 }
 _lock = Lock()
+_INPUT_LIMIT = 256
+_OUTPUT_LIMIT = 512
 
 
 def _snapshot() -> Path:
@@ -110,6 +115,44 @@ def _load() -> tuple["NllbTokenizerFast", "PreTrainedModel"]:
     return tokenizer, model
 
 
+def _bisect(text: str) -> tuple[str, str, bool]:
+    # Split the original string, never decoded token slices that can lose characters.
+    mid = len(text) // 2
+    for pattern in (r"[,;:、，；]\s*", r"\s+"):
+        cuts = (m.end() for m in re.finditer(pattern, text))
+        balanced = (i for i in cuts if len(text) / 4 <= i <= len(text) * 3 / 4)
+        cut = min(balanced, key=lambda i: abs(mid - i), default=None)
+        if cut is not None:
+            return text[:cut].rstrip(), text[cut:].lstrip(), True
+    return text[:mid], text[mid:], False
+
+
+def _translate_part(
+    text: str, target: str, tokenizer: "NllbTokenizerFast", model: "PreTrainedModel"
+) -> str:
+    if not any(char.isalpha() for char in text):
+        return text
+    inputs = tokenizer(text, return_tensors="pt", truncation=False)
+    if inputs.input_ids.shape[1] <= _INPUT_LIMIT:
+        tokens = model.generate(
+            **inputs,
+            forced_bos_token_id=tokenizer.convert_tokens_to_ids(LANGUAGES[target]),
+            max_new_tokens=_OUTPUT_LIMIT,
+            num_beams=3,
+        )[0]
+        # A forced EOS at the length cap is not evidence that the final words were translated.
+        if len(tokens) <= _OUTPUT_LIMIT and int(tokens[-1]) == tokenizer.eos_token_id:
+            result = tokenizer.decode(tokens, skip_special_tokens=True).strip()
+            if result:
+                return result
+    left, right, boundary = _bisect(text)
+    if not boundary and len(text) < 16:
+        # A retry cannot reconstruct a failed translation from isolated letters.
+        raise ValueError("NLLB nie ukończył tłumaczenia. Spróbuj użyć innego dostawcy.")
+    separator = " " if boundary and target not in {"ja", "zh"} else ""
+    return separator.join(_translate_part(part, target, tokenizer, model) for part in (left, right))
+
+
 class NllbTranslator:
     def translate(
         self, text: str, source: str, target: str, previous: str = "", following: str = ""
@@ -125,13 +168,10 @@ class NllbTranslator:
         with _lock, torch.inference_mode():
             tokenizer, model = _load()
             tokenizer.src_lang = LANGUAGES[source]
-            inputs = tokenizer(text, return_tensors="pt")
-            if inputs.input_ids.shape[1] > 512:
-                raise ValueError("Segment jest za długi dla NLLB. Skróć tekst i spróbuj ponownie.")
-            outputs = model.generate(
-                **inputs,
-                forced_bos_token_id=tokenizer.convert_tokens_to_ids(LANGUAGES[target]),
-                max_new_tokens=512,
-                num_beams=3,
-            )
-            return tokenizer.decode(outputs[0], skip_special_tokens=True).strip()
+            # NLLB can stop after the first sentence when given several at once.
+            parts = sentences(text)
+            unique = {
+                part: _translate_part(part, target, tokenizer, model)
+                for part in dict.fromkeys(parts)
+            }
+            return combine([unique[part] for part in parts], len(parts), target)

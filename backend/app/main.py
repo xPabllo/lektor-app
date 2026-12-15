@@ -27,6 +27,7 @@ from .models import (
 )
 from .stt.whisper_stt import has_cuda
 from .translate.base import providers
+from .translate.nllb_tr import LANGUAGES as CAPTION_LANGUAGES
 from .tts.xtts_engine import available as xtts_available
 
 logger = logging.getLogger("uvicorn.error")
@@ -59,6 +60,7 @@ def health() -> dict:
         "ffmpeg": ffmpeg,
         "cuda": has_cuda(),
         "providers": providers(),
+        "caption_languages": sorted(CAPTION_LANGUAGES),
         "xtts": xtts_available(),
         "whisper_model": settings.whisper_model,
         "message": None if ffmpeg else FFMPEG_HINT,

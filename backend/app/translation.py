@@ -100,8 +100,9 @@ def translate(job: Job, target: str, provider: str) -> None:
         clear_audio(s)
         jobs.report(job, max(1, int((i + 1) * 99 / len(items))))
     with storage.lock:
-        job.engine = None
-        job.voice = None
+        if not job.automatic:
+            job.engine = None
+            job.voice = None
         job.speaker_voices = {}
         job.provider = provider
         job.target_lang = target
@@ -123,20 +124,3 @@ def start_translation(job_id: str, options: TranslationRequest) -> dict[str, str
             raise HTTPException(409, "Najpierw wykonaj transkrypcję.")
         jobs.submit(job, "translating", lambda j: translate(j, options.target_lang, provider))
         return {"job_id": job_id}
-
-
-@router.post("/jobs/{job_id}/segments/{seg_id}/shorten")
-def shorten_translation(job_id: str, seg_id: int) -> dict[str, str]:
-    from .translate.openai_tr import shorten
-
-    job = jobs.available(job_id)
-    if "openai" not in providers():
-        raise HTTPException(422, "Skracanie wymaga skonfigurowania OpenAI.")
-    s = next((s for s in storage.segments(job_id) if s.id == seg_id), None)
-    if not s or not s.translated_text or not job.target_lang:
-        raise HTTPException(422, "Najpierw przetłumacz ten segment.")
-    try:
-        # Return a draft. The user can correct or discard it before saving.
-        return {"translated_text": shorten(s.translated_text, job.target_lang)}
-    except ValueError as exc:
-        raise HTTPException(502, str(exc)) from exc

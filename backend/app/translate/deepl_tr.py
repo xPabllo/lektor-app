@@ -2,6 +2,7 @@ import deepl
 
 from ..config import settings
 from .base import read_key
+from .parts import combine, sentences
 
 
 class DeepLTranslator:
@@ -21,17 +22,21 @@ class DeepLTranslator:
         if source == target or not text.strip():
             return text.strip()
         target_code = {"en": "EN-US", "pt": "PT-PT"}.get(target, target.upper())
+        parts = sentences(text)
+        translated = []
         try:
-            translated = self.client.translate_text(
-                text,
-                source_lang=source.upper() if source and source != "auto" else None,
-                target_lang=target_code,
-                context="\n".join(filter(None, (previous, following))) or None,
-            ).text.strip()
+            # One request for ordinary segments, with a separate result per sentence.
+            for offset in range(0, len(parts), 50):
+                group = parts[offset : offset + 50]
+                result = self.client.translate_text(
+                    group[0] if len(group) == 1 else group,
+                    source_lang=source.upper() if source and source != "auto" else None,
+                    target_lang=target_code,
+                    context="\n".join(filter(None, (previous, following))) or None,
+                )
+                translated.extend(item.text for item in ([result] if len(group) == 1 else result))
         except (deepl.DeepLException, OSError, ValueError):
             raise ValueError(
                 "DeepL nie przetłumaczył segmentu. Sprawdź połączenie, klucz API i limit znaków."
             ) from None
-        if not translated:
-            raise ValueError("DeepL zwrócił pustą odpowiedź. Ponów tłumaczenie.")
-        return translated
+        return combine(translated, len(parts), target)

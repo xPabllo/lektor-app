@@ -11,7 +11,6 @@ type Props = {
   translated: boolean;
   linkOnly?: boolean;
   regenerate?: (id: number) => void;
-  shorten?: (id: number) => void;
   onError: (message: string) => void;
 };
 
@@ -51,7 +50,6 @@ export function SegmentTable({
   translated,
   onError,
   regenerate,
-  shorten,
   linkOnly = false,
 }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
@@ -173,7 +171,7 @@ export function SegmentTable({
                   )}
                   {item.overflow && (
                     <p className="warning">
-                      Zdanie za długie, skróć tłumaczenie.
+                      Pełna wypowiedź wykracza poza czas napisu.
                     </p>
                   )}
                   {regenerate && (
@@ -183,15 +181,6 @@ export function SegmentTable({
                       onClick={() => regenerate(item.id)}
                     >
                       Regeneruj
-                    </button>
-                  )}
-                  {shorten && item.translated_text && (
-                    <button
-                      className="link regenerate"
-                      disabled={disabled}
-                      onClick={() => shorten(item.id)}
-                    >
-                      Skróć tłumaczenie
                     </button>
                   )}
                 </td>

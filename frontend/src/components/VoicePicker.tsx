@@ -71,9 +71,11 @@ export function VoicePicker({
   const engine =
     canClone && settings.engine === "xtts"
       ? "xtts"
-      : lang !== "ja" && settings.engine === "piper"
-        ? "piper"
-        : "edge-tts";
+      : lang === "pl" && settings.engine === "matcha"
+        ? "matcha"
+        : lang !== "ja" && settings.engine === "piper"
+          ? "piper"
+          : "edge-tts";
   const cloning = engine === "xtts";
   const query = new URLSearchParams({ engine, lang }).toString();
   const [list, setList] = useState<{ query: string; voices: Voice[] }>();
@@ -87,7 +89,7 @@ export function VoicePicker({
       : undefined;
   const voice =
     voices?.find((v) => v.id === settings.voice)?.id ?? voices?.[0]?.id ?? "";
-  const tempo = settings.max_tempo ?? 1.35;
+  const tempo = settings.max_tempo ?? 1.15;
   const speed = tempo.toFixed(2).replace(".", ",") + "×";
   const mapping = settings.speaker_voices ?? {};
   const separate =
@@ -235,6 +237,9 @@ export function VoicePicker({
                 })
               }
             >
+              {lang === "pl" && (
+                <option value="matcha">Matcha v2 · lokalnie</option>
+              )}
               <option value="edge-tts">Edge TTS · online</option>
               {lang !== "ja" && <option value="piper">Piper · lokalnie</option>}
               {canClone && <option value="xtts">XTTS-v2 · lokalnie</option>}
@@ -359,9 +364,11 @@ export function VoicePicker({
         <p>
           {cloning
             ? "XTTS odtworzy barwę głosu z nagrania. Używaj tylko głosów, które masz prawo klonować."
-            : engine === "piper"
-              ? "Przy pierwszym użyciu Piper pobierze wybrany głos."
-              : "Edge TTS wysyła tekst do usługi Microsoft."}
+            : engine === "matcha"
+              ? "Matcha v2 czyta lokalnie. Przy pierwszym użyciu aplikacja pobierze wybrany głos."
+              : engine === "piper"
+                ? "Przy pierwszym użyciu Piper pobierze wybrany głos."
+                : "Edge TTS wysyła tekst do usługi Microsoft."}
         </p>
         {voices?.length === 0 ? (
           <button

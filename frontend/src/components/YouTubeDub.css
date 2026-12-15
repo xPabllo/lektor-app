@@ -64,6 +64,57 @@
 .caption .sung {
   color: var(--accent);
 }
+.cinema > div:first-child,
+.dub-transcript li > div {
+  min-width: 0;
+}
+.caption p,
+.caption small,
+.dub-transcript p,
+.dub-transcript small {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.dub-transcript {
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.dub-transcript summary {
+  font-weight: 550;
+  cursor: pointer;
+  width: fit-content;
+}
+.dub-transcript summary::marker {
+  color: var(--accent);
+}
+.dub-transcript ol {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  max-height: min(60vh, 30rem);
+  overflow-y: auto;
+}
+.dub-transcript li {
+  display: flex;
+  gap: 14px;
+  padding: 12px 8px 12px 0;
+}
+.dub-transcript li + li {
+  border-top: 1px solid var(--line);
+}
+.dub-transcript li > span {
+  font-size: 13px;
+  line-height: 1.8;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.dub-transcript small {
+  font-size: 14px;
+  margin-top: 5px;
+  color: var(--muted);
+}
 .controls {
   display: flex;
   flex-direction: column;

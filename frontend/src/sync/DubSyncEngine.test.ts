@@ -59,12 +59,18 @@ function fakeSource() {
   };
 }
 
-function setup(settings = defaults) {
+function setup(
+  settings = defaults,
+  items = cues,
+  duration = 12,
+  decoded: Record<number, number> = {},
+) {
   let state = 2;
   let rate = 1;
   let position = 0;
   let anchor = clock();
   const player = {
+    getDuration: () => duration,
     getCurrentTime: () =>
       position + (state === 1 ? (clock() - anchor) * rate : 0),
     getPlayerState: () => state,
@@ -90,13 +96,16 @@ function setup(settings = defaults) {
     },
   };
   const buffers = new Map(
-    cues.map((item) => [item.id, { duration: item.duration } as AudioBuffer]),
+    items.map((item) => [
+      item.id,
+      { duration: decoded[item.id] ?? item.duration } as AudioBuffer,
+    ]),
   );
   const caption = vi.fn();
   const engine = new DubSyncEngine(
     player,
     audio as unknown as AudioContext,
-    cues,
+    items,
     buffers,
     settings,
     caption,
@@ -200,6 +209,135 @@ it("lets a short last word finish at the natural end, but cuts it on pause", () 
   advance(100);
   changeState(2);
   expect(sources.at(-1)!.stop).toHaveBeenCalledOnce();
+  engine.destroy();
+});
+
+it("plays every remaining line to completion beyond a frozen video clock", () => {
+  const items = [cue(1, 0, 4), cue(2, 4, 6), cue(3, 6, 8.5)];
+  const { engine, sources, caption, changeState } = setup(defaults, items, 1.5);
+  changeState(1);
+  advance(1500);
+  changeState(0);
+  advance(3000);
+  expect(sources[0].stop).not.toHaveBeenCalled();
+  expect(sources[1].start).toHaveBeenCalledWith(4, 0);
+  expect(caption.mock.lastCall?.[0]).toBe(items[1]);
+  expect(caption.mock.lastCall?.[1]).toBeCloseTo(4.48);
+  advance(3000);
+  expect(sources[2].start).toHaveBeenCalledWith(6, 0);
+  expect(caption.mock.lastCall?.[0]).toBe(items[2]);
+  advance(2000);
+  expect(caption.mock.lastCall?.[0]).toBeNull();
+  expect(sources).toHaveLength(3);
+  engine.destroy();
+});
+
+it.each([2, 3, 5, -1])(
+  "stops a scheduled tail immediately on state %s",
+  (state) => {
+    const { engine, sources, changeState } = setup(
+      defaults,
+      [cue(1, 0, 4), cue(2, 4, 6)],
+      2,
+    );
+    changeState(1);
+    advance(2000);
+    changeState(0);
+    expect(sources).toHaveLength(2);
+    changeState(state);
+    expect(sources.every((source) => source.stop.mock.calls.length === 1)).toBe(
+      true,
+    );
+    advance(8000);
+    expect(sources).toHaveLength(2);
+    engine.destroy();
+  },
+);
+
+it("cancels the tail on seek, restarts cleanly and releases queued sources", () => {
+  const { engine, sources, seek, changeState } = setup(
+    defaults,
+    [cue(1, 0, 6)],
+    2,
+  );
+  changeState(1);
+  advance(2000);
+  changeState(0);
+  seek(0);
+  advance(80);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  changeState(1);
+  expect(sources[1].start).toHaveBeenCalledWith(clock(), 0);
+  advance(2000);
+  changeState(0);
+  engine.destroy();
+  expect(sources[1].stop).toHaveBeenCalledOnce();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it("does not interpret a seek to the final frame as a natural end", () => {
+  const { engine, sources, seek, changeState } = setup(
+    defaults,
+    [cue(1, 0, 6), cue(2, 6, 9)],
+    5,
+  );
+  changeState(1);
+  advance(1000);
+  seek(5);
+  changeState(0);
+  expect(sources).toHaveLength(1);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  engine.destroy();
+});
+
+it("keeps a short phrase that fell between throttled polls and finishes after a late end signal", () => {
+  const { engine, sources, changeState, seek } = setup(
+    defaults,
+    [cue(1, 0.3, 0.6), cue(2, 0.6, 3.2)],
+    1,
+  );
+  changeState(1);
+  // Shift only the simulated clocks, without running any interval callbacks.
+  vi.setSystemTime(780);
+  engine.setState(1);
+  expect(sources[0].start).toHaveBeenCalledWith(0.78, 0);
+  expect(sources[1].start).toHaveBeenCalledWith(1.08, 0);
+  vi.setSystemTime(1950);
+  seek(1);
+  changeState(0);
+  expect(sources[1].stop).not.toHaveBeenCalled();
+  engine.destroy();
+});
+
+it("preserves delayed speech and rate when the last line starts after the film", () => {
+  const { engine, sources, caption, speed, changeState } = setup(
+    { ...defaults, offset: -1 },
+    [cue(1, 1.8, 5)],
+    2,
+  );
+  speed(2);
+  changeState(1);
+  advance(1000);
+  changeState(0);
+  expect(sources[0].start).toHaveBeenCalledWith(1.4, 0);
+  expect(sources[0].playbackRate.value).toBe(2);
+  advance(1000);
+  expect(caption.mock.lastCall?.[1]).toBeCloseTo(3);
+  engine.destroy();
+});
+
+it("keeps all decoded speech in an older overlapping project and recovers in silence", () => {
+  const items = [cue(1, 0, 1.9), cue(2, 1.8, 3), cue(3, 6, 8)];
+  const { engine, sources, caption, changeState } = setup(defaults, items, 8, {
+    1: 2.08,
+  });
+  changeState(1);
+  advance(2020);
+  expect(caption.mock.lastCall?.[0].id).toBe(1);
+  advance(4000);
+  expect(sources[1].start).toHaveBeenCalledWith(2.08, 0);
+  expect(sources[2].start).toHaveBeenCalledWith(6, 0);
+  expect(items[1].start).toBe(1.8);
   engine.destroy();
 });
 

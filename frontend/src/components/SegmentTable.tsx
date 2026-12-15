@@ -9,6 +9,7 @@ type Props = {
   change: (item: Segment) => void;
   disabled: boolean;
   translated: boolean;
+  regenerate?: (id: number) => void;
   onError: (message: string) => void;
 };
 
@@ -47,6 +48,7 @@ export function SegmentTable({
   disabled,
   translated,
   onError,
+  regenerate,
 }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [active, setActive] = useState<Segment | null>(null);
@@ -113,7 +115,13 @@ export function SegmentTable({
             return (
               <tr
                 key={item.id}
-                className={playing ? "segment-playing" : undefined}
+                className={
+                  item.overflow
+                    ? "overlong"
+                    : playing
+                      ? "segment-playing"
+                      : undefined
+                }
               >
                 <th scope="row">
                   <button
@@ -146,6 +154,20 @@ export function SegmentTable({
                     />
                   ) : (
                     <span className="segment-empty">—</span>
+                  )}
+                  {item.overflow && (
+                    <p className="warning">
+                      Zdanie za długie, skróć tłumaczenie.
+                    </p>
+                  )}
+                  {regenerate && (
+                    <button
+                      className="link regenerate"
+                      disabled={disabled}
+                      onClick={() => regenerate(item.id)}
+                    >
+                      Regeneruj
+                    </button>
                   )}
                 </td>
               </tr>

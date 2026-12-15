@@ -55,9 +55,11 @@ export function useProject() {
             ? 0
             : next.stage === "done"
               ? 4
-              : next.target_lang
-                ? 2
-                : 1,
+              : next.engine && next.target_lang
+                ? 3
+                : next.target_lang
+                  ? 2
+                  : 1,
         );
         setError(next.error || "");
       } catch (e) {

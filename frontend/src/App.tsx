@@ -6,6 +6,8 @@ import { Steps } from "./components/Steps";
 import { Uploader } from "./components/Uploader";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { SegmentTable } from "./components/SegmentTable";
+import { VoicePicker, type VoiceSettings } from "./components/VoicePicker";
+import { Downloads } from "./components/Downloads";
 import { useProject } from "./useProject";
 
 export default function App() {
@@ -22,6 +24,7 @@ export default function App() {
     saving,
     dirty,
     translated,
+    done,
     open,
     change,
     error,
@@ -39,6 +42,19 @@ export default function App() {
         "",
     );
   }, [job?.target_lang, job?.provider, health]);
+  const [voice, setVoice] = useState<VoiceSettings>({
+    engine: "edge-tts",
+    voice: "",
+    max_tempo: 1.35,
+  });
+  useEffect(() => {
+    if (job && !pending)
+      setVoice({
+        engine: job.engine || "edge-tts",
+        voice: job.voice || "",
+        max_tempo: job.max_tempo,
+      });
+  }, [job, pending]);
   function translate() {
     if (
       translated &&
@@ -76,92 +92,145 @@ export default function App() {
           <>
             <div className="title">
               <div>
-                <h1>{step === 1 ? "Transkrypcja" : "Tłumaczenie"}</h1>
+                <h1>
+                  {
+                    [
+                      "",
+                      "Transkrypcja",
+                      "Tłumaczenie",
+                      "Lektor",
+                      "Pobierz",
+                      "Lektor do YouTube",
+                    ][step]
+                  }
+                </h1>
                 <p>
                   {job.filename} · {time(job.duration)} ·{" "}
                   {job.source_lang?.toUpperCase()}
                   {job.target_lang && " → " + job.target_lang.toUpperCase()}
                 </p>
               </div>
-              <button
-                className="secondary"
-                disabled={saving || !dirty}
-                onClick={() => perform(() => {})}
-              >
-                {dirty ? (
-                  <>
-                    <Save size={17} />
-                    Zapisz zmiany
-                  </>
-                ) : (
-                  <>
-                    <Check size={17} />
-                    Zapisano
-                  </>
-                )}
-              </button>
-            </div>
-            <div className="panel">
-              {step === 2 && (
-                <LanguagePicker
-                  providers={health?.providers || []}
-                  disabled={saving}
-                  provider={provider}
-                  setProvider={setProvider}
-                  target={target}
-                  setTarget={setTarget}
-                  translate={translate}
-                />
+              {step < 4 && (
+                <button
+                  className="secondary"
+                  disabled={saving || !dirty}
+                  onClick={() => perform(() => {})}
+                >
+                  {dirty ? (
+                    <>
+                      <Save size={17} />
+                      Zapisz zmiany
+                    </>
+                  ) : (
+                    <>
+                      <Check size={17} />
+                      Zapisano
+                    </>
+                  )}
+                </button>
               )}
-              <p className="hint">
-                Kliknij czas, aby odsłuchać fragment. Kliknij tekst, aby go
-                poprawić.
-              </p>
-              <SegmentTable
-                items={items}
-                base={base}
-                change={change}
-                disabled={saving}
-                translated={!!job.target_lang}
-                onError={setError}
-              />
-              <div className="actions">
-                <div className="links">
-                  {[
-                    "original.srt",
-                    "transcript.txt",
-                    ...(translated ? ["translated.srt"] : []),
-                  ].map((f, i) => (
-                    <a
-                      key={f}
-                      className="link"
-                      href={"/api" + base + "/download/" + f}
-                      onClick={(e) => {
-                        if (dirty) {
-                          e.preventDefault();
-                          perform(() => {
-                            location.href = "/api" + base + "/download/" + f;
-                          });
-                        }
-                      }}
-                    >
-                      <Download size={15} />
-                      {["SRT oryginału", "TXT", "SRT tłumaczenia"][i]}
-                    </a>
-                  ))}
-                </div>
-                {step === 1 && (
-                  <button
-                    className="primary"
-                    disabled={saving}
-                    onClick={() => go(2)}
-                  >
-                    Przejdź do tłumaczenia
-                    <ArrowRight size={18} />
-                  </button>
-                )}
-              </div>
             </div>
+            {step === 4 ? (
+              <Downloads base={base} items={items} go={go} />
+            ) : (
+              <div className="panel">
+                {step === 3 && (
+                  <VoicePicker
+                    lang={job.target_lang || "pl"}
+                    settings={voice}
+                    setSettings={setVoice}
+                    disabled={saving}
+                    onError={setError}
+                    generate={() => run("/tts", voice)}
+                  />
+                )}
+
+                {step === 2 && (
+                  <LanguagePicker
+                    providers={health?.providers || []}
+                    disabled={saving}
+                    provider={provider}
+                    setProvider={setProvider}
+                    target={target}
+                    setTarget={setTarget}
+                    translate={translate}
+                  />
+                )}
+                <p className="hint">
+                  Kliknij czas, aby odsłuchać fragment. Kliknij tekst, aby go
+                  poprawić.
+                </p>
+                <SegmentTable
+                  items={items}
+                  base={base}
+                  change={change}
+                  disabled={saving}
+                  translated={!!job.target_lang}
+                  regenerate={
+                    step === 3 && job.engine
+                      ? (id) => run("/segments/" + id + "/tts", voice)
+                      : undefined
+                  }
+                  onError={setError}
+                />
+                <div className="actions">
+                  <div className="links">
+                    {[
+                      "original.srt",
+                      "transcript.txt",
+                      ...(translated ? ["translated.srt"] : []),
+                    ].map((f, i) => (
+                      <a
+                        key={f}
+                        className="link"
+                        href={"/api" + base + "/download/" + f}
+                        onClick={(e) => {
+                          if (dirty) {
+                            e.preventDefault();
+                            perform(() => {
+                              location.href = "/api" + base + "/download/" + f;
+                            });
+                          }
+                        }}
+                      >
+                        <Download size={15} />
+                        {["SRT oryginału", "TXT", "SRT tłumaczenia"][i]}
+                      </a>
+                    ))}
+                  </div>
+                  {step === 2 && translated && (
+                    <button
+                      className="primary"
+                      disabled={saving}
+                      onClick={() => go(3)}
+                    >
+                      Przejdź do lektora
+                      <ArrowRight size={18} />
+                    </button>
+                  )}
+                  {step === 3 && done && (
+                    <button
+                      className="primary"
+                      disabled={saving}
+                      onClick={() => go(4)}
+                    >
+                      Przejdź do pobierania
+                      <ArrowRight size={18} />
+                    </button>
+                  )}
+                  {step === 1 && (
+                    <button
+                      className="primary"
+                      disabled={saving}
+                      onClick={() => go(2)}
+                    >
+                      Przejdź do tłumaczenia
+                      <ArrowRight size={18} />
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
           </>
         )}
       </main>

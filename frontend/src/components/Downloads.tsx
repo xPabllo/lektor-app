@@ -1,0 +1,51 @@
+import { Download, FileMusic, FileText, Captions } from "lucide-react";
+import type { Segment } from "../api/client";
+
+const outputs = [
+  ["dub.mp3", "MP3 z lektorem", FileMusic],
+  ["original.srt", "SRT oryginału", Captions],
+  ["translated.srt", "SRT tłumaczenia", Captions],
+  ["transcript.txt", "Transkrypcja TXT", FileText],
+] as const;
+
+export function Downloads({
+  base,
+  items,
+  go,
+}: {
+  base: string;
+  items: Segment[];
+  go: (step: number) => void;
+}) {
+  const url = "/api" + base + "/download/";
+  const overflow = items.filter((s) => s.overflow).length;
+  return (
+    <section className="panel downloads">
+      <h2>Odsłuchaj lektora</h2>
+      <audio controls src={url + "dub.mp3"} />
+      {!!overflow && (
+        <p role="alert">
+          Liczba zbyt długich zdań: {overflow}. Mogą się nakładać lub zostać
+          ucięte na końcu.{" "}
+          <button className="link" onClick={() => go(3)}>
+            Popraw tłumaczenie
+          </button>
+        </p>
+      )}
+      <div className="outputs">
+        {outputs.map(([file, title, Icon]) => (
+          <a key={file} download={file} href={url + file} className="secondary">
+            <Icon size={20} />
+            {title}
+            <Download size={18} />
+          </a>
+        ))}
+      </div>
+      <div className="actions">
+        <button className="secondary" onClick={() => go(3)}>
+          Wróć do lektora
+        </button>
+      </div>
+    </section>
+  );
+}

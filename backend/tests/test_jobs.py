@@ -107,3 +107,49 @@ def test_edits_and_translation(client, project, monkeypatch):
     assert client.put(url, json=[{"id": 1, "translated_text": "Hej!"}]).status_code == 200
     assert client.get(url).json()[0]["translated_text"] == "Hej!"
     assert "Hej!" in client.get(project + "/download/translated.srt").text
+
+
+def test_generate_and_regenerate(client, project, monkeypatch):
+    from app.audio.ffmpeg_utils import ffmpeg
+    from app.audio.timing import decode
+
+    calls = []
+
+    class Engine:
+        def synthesize(self, text, voice, output):
+            calls.append(text)
+            ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", output)
+
+    monkeypatch.setattr("app.synthesis.get_engine", lambda _: Engine())
+    assert client.get(project + "/manifest").status_code == 409
+    assert client.post(project + "/tts", json={}).status_code == 409
+    assert (
+        client.put(
+            project + "/segments",
+            json=[{"id": 1, "translated_text": "Hej!"}, {"id": 2, "translated_text": "Pa!"}],
+        ).status_code
+        == 200
+    )
+    assert client.post(project + "/tts", json={"voice": "../test"}).status_code == 422
+    assert client.post(project + "/tts", json={}).status_code == 202
+    state = wait(client, project)
+    assert state["stage"] == "done", state
+    original = client.get(project + "/download/dub.mp3")
+    assert original.status_code == 200
+    file = settings.data_dir / "jobs" / state["job_id"] / "dub.mp3"
+    assert abs(decode(file).duration_seconds - state["duration"]) <= 1
+    manifest = client.get(project + "/manifest").json()
+    assert [s["start"] for s in manifest] == [0.25, 2]
+    assert client.get(manifest[1]["url"]).headers["content-type"] == "audio/mpeg"
+    assert (
+        client.put(
+            project + "/segments", json=[{"id": 2, "translated_text": "Do jutra."}]
+        ).status_code
+        == 200
+    )
+    assert client.get(project + "/audio/2").status_code == 404
+    assert client.get(project + "/download/dub.mp3").status_code == 404
+    assert client.post(project + "/segments/2/tts").status_code == 202
+    assert wait(client, project)["stage"] == "done"
+    assert client.get(project + "/download/dub.mp3").status_code == 200
+    assert calls == ["Hej!", "Pa!", "Do jutra."]

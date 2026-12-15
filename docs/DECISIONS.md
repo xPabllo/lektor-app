@@ -19,3 +19,11 @@
 - Zmiana tekstu oryginalnego pozostawia dotychczasowe tłumaczenie do oceny użytkownika. Zmiana tłumaczenia unieważnia dźwięk danego segmentu i gotowy MP3. Całościowe tłumaczenie zastępuje poprzednie dopiero po powodzeniu wszystkich segmentów.
 - Domyślna kolejność dostawców to DeepL z kluczem, potem NLLB. OpenAI można wybrać po ustawieniu klucza. Model otrzymuje sąsiednie zdania jako kontekst. Gdy języki są identyczne, kopiujemy tekst.
 - NLLB korzysta z lokalnej kopii modelu 600M z Hugging Face i mapowania kodów Whispera na język i alfabet. Przy pierwszym użyciu potrzeba internetu. Zdalni dostawcy otrzymują tekst, dlatego interfejs rozróżnia ich od trybu lokalnego.
+
+## 3. Synteza i czas
+
+- Edge TTS udostępnia głosy online. Piper zapisuje raz pobrane modele w `data/models/piper`. Głosy pochodzą z listy dozwolonych identyfikatorów. Odsłuch próbki używa stałego zdania w języku docelowym.
+- Czas mierzymy po zdekodowaniu MP3, aby pominąć wypełnienie dodane przez koder. Korzystamy z ciszy do początku następnego zdania. Ostatnie ma dodatkową sekundę. Filtr atempo nie zmienia wysokości głosu.
+- Dopuszczamy do pół sekundy nakładania. Dalszy nadmiar przesuwa przyszłe fragmenty, a przerwy pochłaniają opóźnienie. Oryginalne czasy są niezmienne. Manifest i MP3 używają wyliczonych czasów odtwarzania.
+- Miks powstaje w blokach po 30 sekund, żeby ograniczyć kopiowanie długiej ścieżki. FFmpeg normalizuje głośność do poziomu docelowego −16 LUFS. Końcówka może zostać przedłużona o maksymalnie 0,9 s. Nadmiar jest oznaczony ostrzeżeniem.
+- Robocze pliki syntezy pozostają w katalogu tymczasowym do zakończenia miksu. Regeneracja pobiera z silnika tylko zmieniony fragment i ponownie oblicza harmonogram całości.

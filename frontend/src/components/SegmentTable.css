@@ -125,3 +125,17 @@
     display: none;
   }
 }
+
+.overlong {
+  background: var(--warm);
+}
+.warning {
+  color: var(--warn);
+  font-size: 13px;
+  font-weight: 650;
+  margin: 3px 9px;
+}
+.regenerate {
+  margin: 4px 10px;
+  font-size: 13px;
+}

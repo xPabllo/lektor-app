@@ -73,3 +73,9 @@ class Edit(BaseModel):
 class TranslationRequest(BaseModel):
     target_lang: str = "pl"
     provider: str | None = None
+
+
+class SpeechRequest(BaseModel):
+    engine: Literal["edge-tts", "piper"] | None = None
+    voice: str | None = None
+    max_tempo: float | None = Field(default=None, ge=1.0, le=4.0)

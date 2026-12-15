@@ -18,6 +18,7 @@ interface PlayerOptions {
     onReady(event: { target: YTPlayer }): void;
     onStateChange(event: { data: number }): void;
     onError(event: { data: number }): void;
+    onAutoplayBlocked(): void;
   };
 }
 
@@ -93,28 +94,45 @@ export async function createPlayer(
   id: string,
   onState: (state: number) => void,
   onError: (message: string) => void,
+  onAutoplayBlocked: () => void = () => {},
+  signal?: AbortSignal,
 ): Promise<YTPlayer> {
   if (!/^[A-Za-z0-9_-]{11}$/.test(id)) throw new Error(playerError(2));
   // YouTube replaces its target with an iframe. React retains the outer element.
   const target = document.createElement("div");
   mount.replaceChildren(target);
   const Player = await loadAPI();
-  if (target.parentElement !== mount || !target.isConnected) {
+  if (
+    signal?.aborted ||
+    target.parentElement !== mount ||
+    !target.isConnected
+  ) {
     throw new Error("Anulowano ładowanie filmu.");
   }
   return new Promise<YTPlayer>((resolve, reject) => {
     let player: YTPlayer | undefined;
     let ready = false;
+    let failed = false;
     const timeout = window.setTimeout(() => {
       fail(
         "Odtwarzacz YouTube nie odpowiada. Sprawdź połączenie i spróbuj ponownie.",
       );
     }, 20000);
-    function fail(message: string) {
+    function cancel() {
+      fail("Anulowano ładowanie filmu.");
+    }
+    function clearPending() {
       window.clearTimeout(timeout);
+      signal?.removeEventListener("abort", cancel);
+    }
+    function fail(message: string) {
+      if (failed || ready) return;
+      failed = true;
+      clearPending();
       reject(new Error(message));
       player?.destroy();
     }
+    signal?.addEventListener("abort", cancel, { once: true });
     try {
       player = new Player(target, {
         videoId: id,
@@ -127,14 +145,19 @@ export async function createPlayer(
         },
         events: {
           onReady({ target }) {
-            window.clearTimeout(timeout);
+            if (failed) return;
+            clearPending();
             ready = true;
             resolve(target);
           },
           onStateChange({ data }) {
-            onState(data);
+            if (!failed && !signal?.aborted) onState(data);
+          },
+          onAutoplayBlocked() {
+            if (!failed && !signal?.aborted) onAutoplayBlocked();
           },
           onError({ data }) {
+            if (signal?.aborted) return;
             if (ready) onError(playerError(data));
             else fail(playerError(data));
           },

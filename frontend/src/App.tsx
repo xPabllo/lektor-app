@@ -27,6 +27,8 @@ export default function App() {
     translated,
     done,
     open,
+    cancel,
+    takeAudio,
     change,
     error,
     setError,
@@ -34,6 +36,13 @@ export default function App() {
     perform,
   } = useProject();
   const [target, setTarget] = useState("pl");
+  const activeStep = job?.automatic
+    ? job.stage === "synthesizing"
+      ? 3
+      : job.stage === "translating"
+        ? 2
+        : 1
+    : step;
   const [provider, setProvider] = useState("");
   useEffect(() => {
     setTarget(job?.target_lang || "pl");
@@ -78,8 +87,8 @@ export default function App() {
       <Header health={health} />
       <main>
         <Steps
-          step={step}
-          until={until}
+          step={activeStep}
+          until={job?.automatic ? activeStep : until}
           go={go}
           disabled={pending || saving || loading}
         />
@@ -93,9 +102,30 @@ export default function App() {
               {job?.message} {job && job.progress + "%"}
             </p>
             <progress value={job?.progress} max={100} />
+            {job?.automatic && (
+              <div className="actions">
+                <small>
+                  Po przygotowaniu lektora otworzy się film. Pierwsze
+                  uruchomienie może potrwać dłużej ze względu na pobieranie
+                  modeli.
+                </small>
+                <button
+                  className="secondary"
+                  onClick={cancel}
+                  disabled={saving}
+                >
+                  Anuluj
+                </button>
+              </div>
+            )}
           </section>
         ) : !step || !job ? (
-          <Uploader health={health} open={open} />
+          <Uploader
+            health={health}
+            open={open}
+            clearError={() => setError("")}
+            retryVideo={job?.error && !items.length ? job.video_id : null}
+          />
         ) : (
           <>
             <div className="title">
@@ -118,6 +148,11 @@ export default function App() {
                   {job.target_lang && " → " + job.target_lang.toUpperCase()}
                 </p>
               </div>
+              {step === 5 && job.video_id && (
+                <button className="secondary" onClick={() => go(4)}>
+                  <Download size={17} /> Pobierz pliki
+                </button>
+              )}
               {step < 4 && (
                 <button
                   className="secondary"
@@ -139,13 +174,33 @@ export default function App() {
               )}
             </div>
             {step === 5 ? (
-              <YouTubeDub base={base} />
+              <>
+                <YouTubeDub
+                  base={base}
+                  videoId={job.video_id}
+                  takeAudio={takeAudio}
+                />
+                {job.video_id && items.some((s) => s.overflow) && (
+                  <p role="alert">
+                    Niektóre zdania są dłuższe niż czas w napisach.{" "}
+                    <button className="link" onClick={() => go(3)}>
+                      Popraw tłumaczenie lub tempo
+                    </button>
+                  </p>
+                )}
+              </>
             ) : step === 4 ? (
-              <Downloads base={base} items={items} go={go} />
+              <Downloads
+                base={base}
+                items={items}
+                go={go}
+                linkOnly={!!job.video_id}
+              />
             ) : (
               <div className="panel">
                 {step === 3 && (
                   <VoicePicker
+                    linkOnly={!!job.video_id}
                     base={base}
                     speakers={[
                       ...new Set(
@@ -178,10 +233,12 @@ export default function App() {
                   />
                 )}
                 <p className="hint">
-                  Kliknij czas, aby odsłuchać fragment. Kliknij tekst, aby go
-                  poprawić.
+                  {job.video_id
+                    ? "Tekst pochodzi z napisów YouTube. Kliknij tekst, aby go poprawić."
+                    : "Kliknij czas, aby odsłuchać fragment. Kliknij tekst, aby go poprawić."}
                 </p>
                 <SegmentTable
+                  linkOnly={!!job.video_id}
                   items={items}
                   base={base}
                   change={change}

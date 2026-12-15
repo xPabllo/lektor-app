@@ -13,10 +13,12 @@ export function Downloads({
   base,
   items,
   go,
+  linkOnly = false,
 }: {
   base: string;
   items: Segment[];
   go: (step: number) => void;
+  linkOnly?: boolean;
 }) {
   const url = "/api" + base + "/download/";
   const overflow = items.filter((s) => s.overflow).length;
@@ -34,13 +36,20 @@ export function Downloads({
         </p>
       )}
       <div className="outputs">
-        {outputs.map(([file, title, Icon]) => (
-          <a key={file} download={file} href={url + file} className="secondary">
-            <Icon size={20} />
-            {title}
-            <Download size={18} />
-          </a>
-        ))}
+        {outputs
+          .filter(([file]) => !linkOnly || file !== "mix.mp3")
+          .map(([file, title, Icon]) => (
+            <a
+              key={file}
+              download={file}
+              href={url + file}
+              className="secondary"
+            >
+              <Icon size={20} />
+              {title}
+              <Download size={18} />
+            </a>
+          ))}
       </div>
       <div className="actions">
         <button className="secondary" onClick={() => go(3)}>

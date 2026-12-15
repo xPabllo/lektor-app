@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 WhisperModel = Literal["tiny", "base", "small", "medium", "large-v3"]
 Stage = Literal[
     "uploaded",
+    "captions",
     "transcribing",
     "transcribed",
     "translating",
@@ -13,7 +14,7 @@ Stage = Literal[
     "done",
     "error",
 ]
-BUSY = {"uploaded", "transcribing", "translating", "synthesizing"}
+BUSY = {"uploaded", "captions", "transcribing", "translating", "synthesizing"}
 
 
 class Segment(BaseModel):
@@ -35,6 +36,8 @@ class Segment(BaseModel):
 class Job(BaseModel):
     job_id: str
     filename: str
+    video_id: str | None = None
+    automatic: bool = False
     whisper_model: WhisperModel
     source_lang: str | None = None
     target_lang: str | None = None
@@ -62,6 +65,10 @@ LANGUAGES = {
     "ru": "Rosyjski",
     "ja": "Japoński",
 }
+
+
+class YouTubeRequest(BaseModel):
+    video_id: str = Field(pattern=r"^[a-zA-Z0-9_-]{11}$")
 
 
 class Edit(BaseModel):

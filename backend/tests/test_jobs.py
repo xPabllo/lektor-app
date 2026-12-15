@@ -1,12 +1,14 @@
 import time
 from pathlib import Path
+from threading import Event
+from unittest.mock import Mock, call
 
 import pytest
 from fastapi.testclient import TestClient
 
 from app import jobs, main
 from app.config import ROOT, settings
-from app.models import Segment
+from app.models import BUSY, Segment
 
 
 @pytest.fixture
@@ -20,7 +22,7 @@ def wait(client: TestClient, url: str, timeout: float = 10) -> dict:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         state = client.get(url).json()
-        if state["stage"] not in ("uploaded", "transcribing", "translating", "synthesizing"):
+        if state["stage"] not in BUSY:
             return state
         time.sleep(0.05)
     pytest.fail("Job timed out")
@@ -200,3 +202,125 @@ def test_speakers_and_shortening(client, project, monkeypatch):
     )
     assert wait(client, project)["stage"] == "done"
     assert used == list(mapping.values())
+
+
+VIDEO_ID = "test-video1"
+
+
+def start_youtube(client: TestClient) -> str:
+    response = client.post("/api/jobs/youtube", json={"video_id": VIDEO_ID})
+    assert response.status_code == 202, response.text
+    return "/api/jobs/" + response.json()["job_id"]
+
+
+@pytest.mark.parametrize("language", ["en", "pl"])
+def test_youtube_auto_dub(client, monkeypatch, language):
+    from app.audio.ffmpeg_utils import ffmpeg
+
+    polish = ["Dzień dobry!", "Do jutra."]
+    original = ["Good morning!", "See you tomorrow."] if language == "en" else polish
+    captions = Mock(
+        return_value=(
+            [
+                Segment(id=1, start=0.25, end=1.5, text=original[0]),
+                Segment(id=2, start=2, end=4, text=original[1]),
+            ],
+            language,
+        )
+    )
+    monkeypatch.setattr("app.youtube.fetch_captions", captions)
+    transcribe = Mock(side_effect=AssertionError("YouTube jobs must not use Whisper"))
+    monkeypatch.setattr(jobs, "transcribe", transcribe)
+    translator = Mock()
+    translator.translate.side_effect = polish
+    monkeypatch.setattr("app.translation.get_translator", lambda _: translator)
+    speech = []
+
+    class Engine:
+        def synthesize(self, text, voice, output):
+            speech.append((text, voice))
+            ffmpeg("-f", "lavfi", "-i", "sine=frequency=440:duration=1", output)
+
+    monkeypatch.setattr("app.synthesis.get_engine", lambda _: Engine())
+    url = start_youtube(client)
+    state = wait(client, url)
+    assert state["stage"] == "done", state
+    assert state["progress"] == 100 and not state["automatic"]
+    assert state["video_id"] == VIDEO_ID and state["duration"] == 4
+    assert state["source_lang"] == language and state["target_lang"] == "pl"
+    assert state["engine"] == "piper"
+    captions.assert_called_once_with(VIDEO_ID)
+    transcribe.assert_not_called()
+    if language == "en":
+        assert state["provider"] == "nllb"
+        assert translator.translate.call_args_list == [
+            call(original[0], "en", "pl", "", original[1]),
+            call(original[1], "en", "pl", original[0], ""),
+        ]
+    else:
+        translator.translate.assert_not_called()
+    assert speech == [(text, "pl_PL-darkman-medium") for text in polish]
+    manifest = client.get(url + "/manifest").json()
+    assert [s["text"] for s in manifest] == original
+    assert [s["translated_text"] for s in manifest] == polish
+    assert [s["start"] for s in manifest] == [0.25, 2]
+    assert client.get(manifest[0]["url"]).status_code == 200
+    assert client.get(url + "/download/dub.mp3").status_code == 200
+    assert polish[0] in client.get(url + "/download/translated.srt").content.decode()
+    assert client.get(url + "/source").status_code == 404
+    assert client.get(url + "/download/mix.mp3").status_code == 404
+    assert client.post(url + "/diarize").status_code == 422
+    assert client.post(url + "/tts", json={"engine": "xtts"}).status_code == 422
+    assert client.post(url + "/cancel").status_code == 409
+
+
+def test_youtube_validation_before_network(client, monkeypatch):
+    captions = Mock()
+    monkeypatch.setattr("app.youtube.fetch_captions", captions)
+    for bad in ["", "too-short", "https://youtu.be/test-video1", "../filename"]:
+        response = client.post("/api/jobs/youtube", json={"video_id": bad})
+        assert response.status_code == 422
+        assert isinstance(response.json()["detail"], str)
+    monkeypatch.setattr("app.youtube.shutil.which", lambda _: None)
+    missing = client.post("/api/jobs/youtube", json={"video_id": VIDEO_ID})
+    assert missing.status_code == 503
+    assert "winget install Gyan.FFmpeg" in missing.json()["detail"]
+    captions.assert_not_called()
+
+
+def test_youtube_unavailable_captions(client, monkeypatch):
+    message = "Brak publicznych napisów."
+    monkeypatch.setattr("app.youtube.fetch_captions", Mock(side_effect=ValueError(message)))
+    url = start_youtube(client)
+    state = wait(client, url)
+    assert state["stage"] == "error" and not state["automatic"]
+    assert state["error"] == message
+    assert client.get(url + "/segments").json() == []
+    assert client.get(url + "/download/dub.mp3").status_code == 404
+
+
+def test_youtube_cancellation_during_caption_fetch(client, monkeypatch):
+    started, release = Event(), Event()
+
+    def fetch(video_id):
+        started.set()
+        assert release.wait(timeout=5)
+        return [Segment(id=1, start=1, end=2, text="Hello!")], "en"
+
+    translator = Mock(side_effect=AssertionError("Cancelled jobs must not start translation"))
+    monkeypatch.setattr("app.youtube.fetch_captions", fetch)
+    monkeypatch.setattr("app.translation.get_translator", translator)
+    url = start_youtube(client)
+    try:
+        assert started.wait(timeout=5)
+        assert client.get(url).json()["stage"] == "captions"
+        assert client.post(url + "/translate", json={}).status_code == 409
+        assert client.post(url + "/cancel").status_code == 202
+    finally:
+        release.set()
+    state = wait(client, url)
+    assert state["stage"] == "error" and not state["automatic"]
+    assert "Anulowano" in state["error"]
+    assert client.get(url + "/segments").json() == []
+    assert client.post(url + "/cancel").status_code == 409
+    translator.assert_not_called()

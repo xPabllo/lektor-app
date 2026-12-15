@@ -11,9 +11,9 @@ from .ffmpeg_utils import FFMPEG_HINT, ffmpeg
 MAX_OVERLAP = 0.5
 
 
-def slot(items: list[Segment], index: int) -> float:
+def slot(items: list[Segment], index: int, last_padding: float = 1.0) -> float:
     current = items[index]
-    stop = items[index + 1].start if index + 1 < len(items) else current.end + 1
+    stop = items[index + 1].start if index + 1 < len(items) else current.end + last_padding
     return max(0.001, stop - current.start)
 
 
@@ -44,11 +44,19 @@ def decode(path: Path) -> AudioSegment:
         raise ValueError("Nie można odczytać głosu. Wygeneruj segment ponownie.") from e
 
 
-def fit(items: list[Segment], index: int, raw: Path, output: Path, max_tempo: float = 1.35) -> None:
+def fit(
+    items: list[Segment],
+    index: int,
+    raw: Path,
+    output: Path,
+    max_tempo: float = 1.35,
+    *,
+    last_padding: float = 1.0,
+) -> None:
     if not math.isfinite(max_tempo) or max_tempo < 1:
         raise ValueError("Maksymalne tempo nie może być mniejsze niż 1.")
     item = items[index]
-    window = slot(items, index)
+    window = slot(items, index, last_padding)
     duration = decode(raw).duration_seconds
     rate = min(max_tempo, max(1.0, duration / window))
     if rate > 1:
@@ -65,12 +73,12 @@ def fit(items: list[Segment], index: int, raw: Path, output: Path, max_tempo: fl
     item.overflow = round(duration * 1000) > round(window * 1000)
 
 
-def schedule(items: list[Segment]) -> None:
+def schedule(items: list[Segment], *, last_padding: float = 1.0) -> None:
     """Rebuild playback offsets from original timestamps after every edit."""
     delay = 0.0
     for index, item in enumerate(items):
         item.playback_start = item.start + delay
-        window = slot(items, index)
+        window = slot(items, index, last_padding)
         # A previous track may have clipped the tail because of a now-edited earlier cue.
         item.overflow = round(item.tts_duration * 1000) > round(window * 1000)
         excess = item.tts_duration - window

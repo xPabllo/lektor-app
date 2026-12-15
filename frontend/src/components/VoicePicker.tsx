@@ -27,6 +27,7 @@ interface Voice {
 interface Props {
   base: string;
   xtts: boolean;
+  linkOnly?: boolean;
   speakers: number[];
   diarize: () => void;
   lang: string;
@@ -53,6 +54,7 @@ const originalVoice: Voice[] = [{ id: "original", name: "Głos z nagrania" }];
 export function VoicePicker({
   base,
   xtts,
+  linkOnly = false,
   speakers,
   diarize,
   lang,
@@ -62,7 +64,7 @@ export function VoicePicker({
   generate,
   onError,
 }: Props) {
-  const canClone = xtts && cloneLanguages.has(lang);
+  const canClone = !linkOnly && xtts && cloneLanguages.has(lang);
   const engine =
     canClone && settings.engine === "xtts"
       ? "xtts"
@@ -86,7 +88,10 @@ export function VoicePicker({
   const speed = tempo.toFixed(2).replace(".", ",") + "×";
   const mapping = settings.speaker_voices ?? {};
   const separate =
-    !cloning && speakers.length > 0 && Object.keys(mapping).length > 0;
+    !linkOnly &&
+    !cloning &&
+    speakers.length > 0 &&
+    Object.keys(mapping).length > 0;
   const blocked =
     disabled ||
     !voice ||
@@ -113,6 +118,7 @@ export function VoicePicker({
     const assigned = Object.entries(settings.speaker_voices ?? {});
     const stale = assigned.some(
       ([id, selected]) =>
+        linkOnly ||
         cloning ||
         !speakers.includes(Number(id)) ||
         !voices.some((v) => v.id === selected),
@@ -126,7 +132,16 @@ export function VoicePicker({
           stale || settings.engine !== engine ? {} : settings.speaker_voices,
       });
     }
-  }, [voices, settings, engine, voice, setSettings, speakers, cloning]);
+  }, [
+    voices,
+    settings,
+    engine,
+    voice,
+    setSettings,
+    speakers,
+    cloning,
+    linkOnly,
+  ]);
 
   useEffect(() => {
     setSample("idle");
@@ -271,7 +286,7 @@ export function VoicePicker({
           />
         </label>
       </div>
-      {!cloning && (
+      {!linkOnly && !cloning && (
         <div className="speaker-options">
           {speakers.length ? (
             <>

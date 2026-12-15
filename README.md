@@ -1,8 +1,12 @@
 # AI Lektor
 
-Lokalne studio do transkrypcji, tłumaczenia i nagrywania lektora. Działa bez kluczy API. Do pierwszej instalacji i pobrania modeli potrzebujesz internetu. Po pobraniu modeli zestaw **Whisper + NLLB + Piper** działa offline.
+AI Lektor tworzy ścieżkę głosową i napisy bez kluczy API. W kroku **Źródło** wybierz **Plik audio**, aby pracować nad własnym nagraniem, lub **Link YouTube**, aby automatycznie przygotować polskiego lektora z publicznych napisów filmu.
 
-![Ekran wgrywania audio](docs/upload.png)
+Do instalacji i pierwszego pobrania modeli potrzebujesz internetu. Po pobraniu modeli zestaw **Whisper + NLLB + Piper** obsługuje własne pliki offline. Import napisów i odtwarzanie filmu z YouTube wymagają połączenia z internetem.
+
+![Źródło – Plik audio](docs/upload.png)
+
+![Źródło – Link YouTube](docs/youtube.png)
 
 ## Windows 10 i 11
 
@@ -36,12 +40,24 @@ Zainstaluj te same narzędzia. FFmpeg jest dostępny m.in. przez `sudo apt insta
 
 ## Pierwsze nagranie
 
-1. Kliknij **Użyj przykładu** lub przeciągnij własny MP3, WAV, M4A lub OGG do 200 MB. Plik [demo.mp3](samples/demo.mp3) zawiera około 21 sekund angielskiej mowy. Uruchom transkrypcję z automatycznym językiem i modelem Small.
+### Link YouTube
+
+1. W kroku **Źródło** wybierz **Link YouTube**. Wklej adres filmu z publicznymi napisami. Możesz użyć adresu `youtube.com/watch?v=…`, `youtu.be/…`, `youtube.com/shorts/…` lub `youtube.com/embed/…`. Wklejenie poprawnego linku rozpoczyna pracę automatycznie. Jeśli wpisujesz adres ręcznie, kliknij **Generuj lektora**.
+2. Aplikacja odczyta tekst i czasy napisów za pomocą biblioteki [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api). NLLB przetłumaczy tekst na polski, a Piper przeczyta go głosem **Darkman** (`pl_PL-darkman-medium`). Polskie napisy trafiają do lektora bez ponownego tłumaczenia. Przy pierwszym użyciu aplikacja pobiera modele. Możesz przerwać przygotowanie przyciskiem **Anuluj**.
+3. Po wygenerowaniu ścieżki otworzy się odtwarzacz YouTube. Aplikacja spróbuje rozpocząć odtwarzanie. Jeśli przeglądarka je zablokuje, kliknij **Odtwórz z lektorem**. Steruj filmem w odtwarzaczu. Pauza, wznowienie i przewijanie sterują również głosem.
+4. Aby poprawić tekst, wybierz krok **Transkrypcja** lub **Tłumaczenie** i zapisz zmiany. Po poprawieniu przekładu przejdź do kroku **Lektor**, kliknij **Regeneruj** przy zmienionym zdaniu lub wygeneruj całość ponownie. Możesz też wybrać inny język, dostawcę tłumaczenia lub głos.
+5. Nad odtwarzaczem kliknij **Pobierz pliki**. W kroku **Pobierz** znajdziesz ścieżkę lektora `dub.mp3`, napisy `original.srt` i `translated.srt` oraz tekst `transcript.txt`.
+
+Film jest odtwarzany przez oficjalny odtwarzacz YouTube. Aplikacja nie pobiera obrazu ani dźwięku z YouTube. Z tego powodu dla samego linku niedostępne są odsłuch oryginału po kliknięciu czasu, miks z oryginałem, rozpoznawanie mówców i XTTS. Jeśli potrzebujesz tych funkcji, wybierz **Plik audio** i użyj własnego nagrania.
+
+### Plik audio
+
+1. Wybierz **Plik audio**. Przeciągnij nagranie, wybierz je z dysku lub wklej skopiowany plik skrótem Ctrl+V, jeśli przeglądarka obsługuje wklejanie plików. Obsługiwane formaty to MP3, WAV, M4A i OGG do 200 MB. Przycisk **Użyj przykładu** wczyta [demo.mp3](samples/demo.mp3) z około 21 sekundami angielskiej mowy. Uruchom transkrypcję z automatycznym językiem i modelem Small.
 2. Klikaj czasy, aby odsłuchać fragmenty. Popraw tekst i wybierz **Zapisz zmiany**. W drugim zdaniu próbki chodzi o łódź, czyli *boat*. Zachowaj adres z identyfikatorem po `#`, jeśli chcesz powrócić do projektu.
 3. Przejdź do tłumaczenia. Wybierz **Polski**, dostawcę **NLLB** i kliknij **Tłumacz**. Przy pierwszym użyciu model `facebook/nllb-200-distilled-600M` pobiera ponad 2 GB danych. Popraw przekład w prawej kolumnie.
 4. Przejdź do lektora. Wybierz **Piper** i głos **Gosia** lub **Darkman**. Odsłuchaj próbkę i wygeneruj ścieżkę. Alternatywnie użyj domyślnego Edge TTS z głosami Zofia i Marek. Maksymalne przyspieszenie domyślnie wynosi 1,35×.
 5. Odsłuchaj MP3 i pobierz pliki. Pomarańczowe ostrzeżenia oznaczają zbyt długie zdania. Wróć do kroku **Lektor**, skróć przekład i kliknij **Regeneruj** przy poprawionym zdaniu. Gdy poprawiasz kilka zdań, możesz wygenerować całość ponownie.
-6. Opcjonalnie otwórz **YouTube** i podaj link. Film jest wyłącznie osadzany. Aplikacja nie pobiera z niego ścieżki audio ani obrazu.
+6. Opcjonalnie otwórz **YouTube** i podaj link do tej samej wersji filmu, z której pochodzi nagranie. Ten krok odtwarza gotowego lektora z filmem. Nie wymaga publicznych napisów i nie uruchamia tłumaczenia od początku.
 
 ![Korekta transkrypcji i polskiego przekładu](docs/translation.png)
 
@@ -49,7 +65,7 @@ Zainstaluj te same narzędzia. FFmpeg jest dostępny m.in. przez `sudo apt insta
 
 ## Funkcje dodatkowe
 
-- **Miks MP3** powstaje razem z samym lektorem. Drugi plik, `mix.mp3`, zawiera oryginał ustawiony na 25% amplitudy i głos lektora.
+- **Miks MP3** powstaje przy pracy z własnym plikiem audio. Drugi plik, `mix.mp3`, zawiera oryginał ustawiony na 25% amplitudy i głos lektora.
 - **Rozpoznaj mówców** w kroku Lektor pobiera przy pierwszej analizie model WeSpeaker (około 27 MB). Zaznacz **Przypisz głosy do mówców**, dobierz głosy i wygeneruj całość. Model grupuje wypowiedzi według podobieństwa głosu. Nie rozpoznaje tożsamości osób.
 - **Skróć tłumaczenie** pojawia się po ustawieniu klucza OpenAI. Po kliknięciu bieżące tłumaczenie trafia do usługi OpenAI. Propozycję zobaczysz w tabeli, gdzie możesz ją poprawić przed zapisaniem. Potem ponownie wygeneruj zmienione zdanie.
 - **XTTS-v2** wymaga dodatkowych zależności i własnego lokalnego katalogu z modelem. [Instrukcja XTTS](docs/XTTS.md) opisuje sposób konfiguracji. Używaj tylko nagrań, do których masz odpowiednie uprawnienia.
@@ -65,11 +81,13 @@ Plik `.env` jest opcjonalny. Aby zmienić ustawienia, skopiuj `.env.example` do 
 | Zmienna | Zastosowanie |
 |---|---|
 | `WHISPER_MODEL` | `tiny`, `base`, `small` (domyślny), `medium` lub `large-v3` |
-| `DEEPL_API_KEY` | Udostępnia DeepL i wybiera go jako domyślny |
+| `DEEPL_API_KEY` | Udostępnia DeepL i wybiera go domyślnie dla wgranych plików. Automatyczny import z YouTube używa NLLB |
 | `OPENAI_API_KEY` | Udostępnia tłumaczenie z kontekstem sąsiednich zdań |
 | `OPENAI_MODEL` | Domyślnie `gpt-4o-mini` |
 
-Whisper i NLLB używają pamięci podręcznej Hugging Face. Piper odkłada pobrane głosy w `data/models/piper`. Oryginał, WAV, stan, teksty i nagrania pozostają lokalnie w `data/jobs/<job_id>/`. Zatrzymaj serwer przed usunięciem niepotrzebnego katalogu zadania. DeepL i OpenAI przesyłają tekst do wybranego dostawcy i mogą naliczać opłaty. Edge TTS przesyła tekst do Microsoftu. Osadzenie filmu łączy przeglądarkę z YouTube.
+Whisper i NLLB używają pamięci podręcznej Hugging Face. Piper odkłada pobrane głosy w `data/models/piper`. Stan, teksty i wygenerowane nagrania pozostają lokalnie w `data/jobs/<job_id>/`. Przy wgraniu pliku katalog zawiera też oryginał i znormalizowany WAV. Przy wklejeniu linku backend używa identyfikatora filmu do odczytu publicznych napisów, a przeglądarka łączy się z YouTube podczas odtwarzania. Zatrzymaj serwer przed usunięciem niepotrzebnego katalogu zadania.
+
+DeepL i OpenAI przesyłają tekst do wybranego dostawcy i mogą naliczać opłaty. Edge TTS przesyła tekst do Microsoftu. Automatyczna ścieżka z linku używa lokalnego tłumaczenia i syntezy.
 
 ## Architektura
 
@@ -78,12 +96,17 @@ flowchart TD
     UI[React + Vite] -->|HTTP /api| API[FastAPI + Uvicorn]
     UI -->|status co sekundę| API
     API --> Q[Kolejka w jednym wątku]
-    Q --> W[FFmpeg 16 kHz mono + faster-whisper]
+    Q -->|plik audio| W[FFmpeg 16 kHz mono + faster-whisper]
     W --> FS[(data/jobs)]
+    Q -->|link YouTube| C[Publiczne napisy + znaczniki czasu]
+    C --> FS
+    C --> PL[NLLB na polski]
+    PL --> D[Piper Darkman]
+    D --> M
     API <-->|korekta i eksport| FS
     Q --> TR[NLLB / DeepL / OpenAI]
     TR --> FS
-    Q --> T[Edge TTS / Piper]
+    Q --> T[Edge TTS / Piper / opcjonalnie XTTS]
     T --> M[FFmpeg atempo + pydub + loudnorm]
     M --> FS
     API -->|manifest i audio| A[Web Audio]
@@ -120,8 +143,8 @@ Aby sprawdzić napisy, w VLC otwórz oryginał lub wideo o tej samej osi czasu. 
 
 ## Test ręczny synchronizacji YouTube
 
-1. Użyj własnego filmu z możliwością osadzenia i identycznego nagrania audio. Wybierz kilka wyraźnych wypowiedzi rozdzielonych ciszą. Wgraj nagranie, popraw tekst, przetłumacz i wygeneruj lektora.
-2. W kroku **YouTube** wklej adres, kliknij **Wczytaj film**, potem **Włącz lektora**. Poczekaj na załadowanie fragmentów. Zacznij z przesunięciem 0,0 s.
+1. Wybierz własny film z możliwością osadzenia i kilkoma wyraźnymi wypowiedziami rozdzielonymi ciszą. Jeśli film ma publiczne napisy, wklej adres w **Źródło → Link YouTube**. Sprawdź, czy po przygotowaniu głosu aplikacja otwiera właściwy film. W razie potrzeby kliknij **Odtwórz z lektorem**.
+2. Aby powtórzyć test z własnym plikiem audio, wgraj nagranie z tej samej wersji filmu, popraw tekst, przetłumacz i wygeneruj lektora. W kroku **YouTube** wklej adres, kliknij **Wczytaj film**, potem **Włącz lektora**. W obu wariantach poczekaj na załadowanie fragmentów i zacznij z przesunięciem 0,0 s.
 3. Uruchom film. Zatrzymaj go w środku wypowiedzi na kilka sekund. Lektor ma natychmiast zamilknąć. Po wznowieniu powinien kontynuować od środka zdania.
 4. Przewiń podczas odtwarzania do środka późniejszego zdania, potem do wcześniejszego. W obu przypadkach stary głos powinien zniknąć, a pod filmem powinny pojawić się odpowiednie teksty. Powtórz po pauzie oraz przy buforowaniu.
 5. Przy prędkości 1× porównaj czas startu ze znacznikiem `start` w `/api/jobs/{id}/manifest`. Przy wejściu w środek zdania uwzględnij pozycję wewnątrz bufora. Cel to różnica poniżej 150 ms. Test Vitest sprawdza ją na kontrolowanym zegarze. Do oceny rzeczywistego toru audio użyj własnego materiału z jednoczesnym sygnałem wizualnym i dźwiękowym.
@@ -131,6 +154,9 @@ Próbka `demo.mp3` jest niezależnym nagraniem. Może posłużyć do sprawdzenia
 
 ## Ograniczenia i rozwiązywanie problemów
 
+- **Brak napisów po wklejeniu linku.** Import działa dla publicznie dostępnych napisów ręcznych lub automatycznych w języku obsługiwanym przez tłumacza. Prywatne filmy, wymóg zalogowania, wyłączone napisy lub ograniczenie dostępu przez YouTube mogą uniemożliwić odczyt. Biblioteka [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api) korzysta z nieoficjalnego interfejsu, którego dostępność może się zmieniać. Spróbuj później, wybierz inny film albo wgraj własne nagranie.
+- **Napisy są dostępne, ale film nie startuje.** Sprawdź możliwość osadzenia filmu i ustawienia automatycznego odtwarzania w przeglądarce. Dostęp do napisów i możliwość odtwarzania w osadzonej ramce są niezależne.
+- **Różnice w czasie.** Przy samym linku czas projektu wyznacza koniec ostatniej wypowiedzi w napisach. Film może trwać dłużej. Napisy automatyczne mogą zawierać opóźnienia lub łączyć wypowiedzi. Stałą różnicę możesz skorygować suwakiem przesunięcia.
 - Aplikacja jest lokalna, dla jednego użytkownika. Nie udostępniaj portów publicznie. Używaj jednego procesu Uvicorna. Po przerwaniu serwera uruchom ponownie niedokończony krok.
 - Jeśli nagłówek zgłasza brak FFmpeg, otwórz nowy terminal po instalacji i sprawdź PATH. Jeśli model nie został jeszcze pobrany, połącz się z internetem i powtórz krok. Dla języka japońskiego dostępna jest synteza Edge TTS.
 - Długie nagrania wymagają pamięci na zdekodowane próbki, zwłaszcza w trybie YouTube. Limit rozmiaru dotyczy skompresowanego pliku. Opóźnienia Bluetooth, obciążenie komputera i ograniczenia osadzania filmu mogą wpływać na odtwarzanie.

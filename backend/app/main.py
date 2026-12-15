@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteError
 
-from . import jobs, storage, synthesis, translation
+from . import jobs, storage, synthesis, translation, youtube
 from .audio.ffmpeg_utils import FFMPEG_HINT
 from .config import ROOT, settings
 from .models import LANGUAGES, Job, Segment, WhisperModel
@@ -34,6 +34,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="AI Lektor", lifespan=lifespan)
 app.include_router(translation.router)
 app.include_router(synthesis.router)
+app.include_router(youtube.router)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["http://localhost:5173"],

@@ -18,3 +18,5 @@ audioop-lts>=0.2.1; python_version >= "3.13"
 numpy>=1.26,<3
 onnxruntime>=1.19,<2
 huggingface-hub>=0.26,<1
+youtube-transcript-api>=1.2.6,<2
+requests>=2.31,<3

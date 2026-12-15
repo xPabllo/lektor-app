@@ -1,0 +1,118 @@
+.source-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: 20px;
+}
+.source-options button {
+  min-height: 43px;
+  color: var(--muted);
+  border-radius: 10px;
+  font-size: 15px;
+  border: 1px solid transparent;
+}
+.source-options button:hover {
+  color: var(--accent);
+}
+.source-options button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 23%, var(--line));
+  box-shadow: 0 2px 6px #3020520c;
+}
+.video-source {
+  min-height: 335px;
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--accent) 13%, var(--line));
+}
+.video-entry {
+  display: flex;
+  gap: 12px;
+  width: min(660px, 100%);
+}
+.video-entry > div {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+.video-entry > div svg {
+  position: absolute;
+  top: 14px;
+  left: 15px;
+  color: var(--muted);
+}
+.video-entry input[type="url"] {
+  padding-left: 43px;
+}
+.video-notes svg {
+  flex-shrink: 0;
+}
+@media (min-width: 981px) {
+  .upload .drop:not(.video-source) {
+    min-height: 268px;
+  }
+  .upload .fields {
+    margin-top: 21px;
+  }
+}
+@media (max-height: 840px) and (min-width: 981px) {
+  .upload.panel {
+    padding: 20px;
+  }
+  .upload .drop:not(.video-source) {
+    min-height: 218px;
+    padding: 12px;
+  }
+  .upload .wave {
+    height: 64px;
+  }
+  .upload .wave span {
+    width: 58px;
+    height: 58px;
+    border-radius: 17px;
+  }
+  .upload .actions {
+    padding-top: 16px;
+  }
+  .upload .fields,
+  .upload .actions {
+    margin-top: 16px;
+  }
+  .source-options {
+    margin-bottom: 14px;
+  }
+  .source-options button {
+    min-height: 38px;
+  }
+}
+@media (max-width: 700px) {
+  .source-options {
+    padding: 3px;
+    margin-bottom: 14px;
+  }
+  .source-options button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .video-entry {
+    flex-direction: column;
+    padding: 0 6px;
+  }
+  .upload .video-notes small {
+    margin: 0;
+  }
+  .video-source.drop {
+    padding: 26px 10px;
+  }
+}
+@media (max-width: 365px) {
+  .source-options button {
+    font-size: 12px;
+  }
+  .source-options button svg {
+    width: 16px;
+  }
+}

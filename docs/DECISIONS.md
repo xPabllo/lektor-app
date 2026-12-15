@@ -30,8 +30,8 @@
 
 ## 4. Synchronizacja z YouTube
 
-- Przeglądarka osadza film przez oficjalne IFrame Player API. Serwer nie przyjmuje linku do filmu. Źródłem transkrypcji jest osobny plik audio użytkownika.
-- Po kliknięciu „Włącz lektora” powstaje AudioContext. Cztery równoległe zadania dekodują cały manifest do AudioBuffer. Dzięki temu przewijanie nie wymaga następnego pobrania. Kosztem jest zużycie pamięci przy długich filmach.
+- Przeglądarka osadza film przez oficjalne IFrame Player API. W projekcie utworzonym z pliku źródłem transkrypcji jest nagranie użytkownika. Późniejsze wklejenie adresu w odtwarzaczu wiąże go z przygotowaną ścieżką wyłącznie w przeglądarce.
+- W trybie pliku po kliknięciu „Włącz lektora” powstaje AudioContext. Cztery równoległe zadania dekodują cały manifest do AudioBuffer. Dzięki temu przewijanie nie wymaga następnego pobrania. Kosztem jest zużycie pamięci przy długich filmach.
 - Zegar YouTube steruje czasem nagrania. Co 80 ms planujemy na zegarze Web Audio starty z wyprzedzeniem 250 ms. Kursor zastępuje zbiór odtworzonych zdań. Pauza, buforowanie, zmiana szybkości lub skok o ponad 0,75 s resetują aktywne źródła. Powrót w środek zdania wykorzystuje przesunięcie wewnątrz bufora.
 - Dodatnie przesunięcie przyspiesza lektora względem filmu. Wartość jest zapamiętywana osobno dla każdego identyfikatora YouTube. Płynne ściszanie reguluje głośność filmu, GainNode reguluje głos. Słowa tłumaczenia są podświetlane proporcjonalnie do czasu zdania, bo silniki mowy nie udostępniają jednolitych czasów słów.
 
@@ -48,3 +48,13 @@
 - Diaryzacja korzysta z publicznego [WeSpeaker ResNet34](https://huggingface.co/Wespeaker/wespeaker-voxceleb-resnet34) w ONNX Runtime na CPU. Dla segmentu bierzemy do 10 sekund dźwięku. Porównujemy wektory cech głosu z centrami grup według podobieństwa cosinusowego z progiem 0,38. Numeracja odpowiada kolejności pojawienia się osób. Limit wynosi osiem grup. Krótsze fragmenty mogą dziedziczyć etykietę. Wektory nie trafiają do plików zadania. Wybór kilku głosów jest opcjonalny.
 - Próbkę dialogu wygenerowano naprzemiennie głosami Piper Gosia i Darkman. Można na niej pokazać rozróżnianie rozmówców bez dodatkowych nagrań.
 - XTTS pozostaje oddzielną opcją wymagającą lokalnych wag. Domyślna instalacja nie pobiera tych wag ani nie wyraża zgody na warunki korzystania z modelu.
+
+## 7. Dwa źródła nagrania
+
+- Wybór źródła na pierwszym ekranie rozdziela dwa zastosowania. Własny plik można wybrać z dysku, przeciągnąć lub wkleić ze schowka. Dla linku dostępne napisy z czasami wypowiedzi zastępują transkrypcję Whispera.
+- Przeglądarka wysyła do `POST /api/jobs/youtube` wyłącznie identyfikator filmu. Obie strony sprawdzają jego format. Klient [youtube-transcript-api](https://github.com/jdepoix/youtube-transcript-api) korzysta z publicznych metadanych i napisów. Połączenia ograniczamy do niezbędnych ścieżek HTTPS w YouTube, z limitem czasu i bez logowania. Film odtwarza oficjalny odtwarzacz. Jeśli YouTube ogranicza dostęp do napisów, można skorzystać z własnego pliku.
+- Gdy dostępne są napisy ręczne w języku wykrytym na podstawie ścieżki automatycznej, mają one pierwszeństwo. Import usuwa opisy dźwięków, łączy sąsiednie fragmenty wypowiedzi i ogranicza koniec nakładających się napisów do początku następnej wypowiedzi. Po imporcie czasy źródłowe pozostają stałe.
+- Domyślny wybór lokalnego NLLB i polskiego głosu Darkman z Piper pozwala wygenerować lektora bez kluczy API. Dla napisów po polsku pomijamy tłumaczenie. Użytkownik może zmienić tekst, język i głos po otwarciu odtwarzacza.
+- Odczyt napisów, tłumaczenie i synteza działają kolejno jako jedno zadanie. Wspólny pasek pokazuje postęp, edycja pozostaje zablokowana do zakończenia pracy. Anulowanie zatrzymuje zadanie w najbliższym punkcie kontroli, np. po zakończeniu bieżącego żądania lub segmentu. Gotowe etapy są zapisywane lokalnie.
+- Koniec ostatniego napisu określa długość projektu z linku. Przy dobieraniu tempa ostatniej wypowiedzi nie zakładamy dodatkowej sekundy ciszy po napisie. Zbyt długie zdanie może wystawać poza koniec filmu. Przy naturalnym końcu filmu odtwarzacz pozwala dokończyć ostatnie słowo, jeśli do końca wypowiedzi pozostała najwyżej sekunda. Pauza nadal natychmiast zatrzymuje głos. Eksport MP3 z linku zachowuje całą końcówkę głosu. Brak oryginalnego nagrania wyklucza miks, odsłuch źródła w tabeli, klonowanie i rozpoznawanie mówców.
+- Wklejenie linku lub zatwierdzenie formularza inicjuje Web Audio w czasie gestu użytkownika. Po syntezie odtwarzacz przejmuje przygotowany kontekst. Gdy przeglądarka zablokuje autostart lub użytkownik odświeży stronę, odtwarzanie można rozpocząć jednym przyciskiem.

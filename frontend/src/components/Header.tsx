@@ -42,17 +42,21 @@ export function Header({ health }: { health?: Health }) {
           </button>
           <h2>Jak przygotować lektora?</h2>
           <p>
-            Wgraj własne nagranie. Sprawdź rozpoznany tekst i popraw go,
-            klikając zdanie. Wybierz język tłumaczenia, a następnie głos
-            lektora.
+            <strong>Wklej link do filmu na YouTube.</strong> Jeśli napisy są
+            dostępne, aplikacja automatycznie przygotuje polskiego lektora
+            zsynchronizowanego z filmem. Domyślnie NLLB tłumaczy napisy, a Piper
+            czyta je głosem Darkman. Aplikacja nie pobiera obrazu ani dźwięku z
+            YouTube.
           </p>
           <p>
-            Gotową ścieżkę możesz pobrać lub odtworzyć z filmem w YouTube. Użyj
-            nagrania z tej samej wersji filmu.
+            <strong>Wgraj własne nagranie.</strong> Kliknij zdanie, aby poprawić
+            transkrypcję. Wybierz język tłumaczenia i głos lektora. Gotową
+            ścieżkę możesz pobrać lub odtworzyć z filmem, z którego pochodzi
+            nagranie.
           </p>
           <p>
-            Modele lokalne wymagają pobrania przy pierwszym użyciu. Jeśli chcesz
-            pracować offline, wybierz NLLB i Piper.
+            Przy pierwszym użyciu aplikacja pobierze modele lokalne. Później
+            możesz pracować nad własnym nagraniem offline z NLLB i Piper.
           </p>
         </dialog>
       </div>

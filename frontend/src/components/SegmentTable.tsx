@@ -9,6 +9,7 @@ type Props = {
   change: (item: Segment) => void;
   disabled: boolean;
   translated: boolean;
+  linkOnly?: boolean;
   regenerate?: (id: number) => void;
   shorten?: (id: number) => void;
   onError: (message: string) => void;
@@ -51,6 +52,7 @@ export function SegmentTable({
   onError,
   regenerate,
   shorten,
+  linkOnly = false,
 }: Props) {
   const audio = useRef<HTMLAudioElement>(null);
   const [active, setActive] = useState<Segment | null>(null);
@@ -59,7 +61,7 @@ export function SegmentTable({
     const player = audio.current;
     setActive(null);
     return () => player?.pause();
-  }, [base]);
+  }, [base, linkOnly]);
 
   useEffect(() => {
     const player = audio.current;
@@ -100,7 +102,9 @@ export function SegmentTable({
 
   return (
     <>
-      <audio ref={audio} preload="metadata" src={`/api${base}/source`} />
+      {!linkOnly && (
+        <audio ref={audio} preload="metadata" src={`/api${base}/source`} />
+      )}
       <table className="segment-table" aria-label="Segmenty nagrania">
         <thead>
           <tr>
@@ -111,7 +115,8 @@ export function SegmentTable({
         </thead>
         <tbody>
           {items.map((item) => {
-            const playing = active?.id === item.id;
+            const playing = !linkOnly && active?.id === item.id;
+            const interval = `${time(item.start)} – ${time(item.end)}`;
             const action = playing ? "Zatrzymaj" : "Odtwórz";
             const Icon = playing ? Square : Play;
             return (
@@ -126,18 +131,24 @@ export function SegmentTable({
                 }
               >
                 <th scope="row">
-                  <button
-                    type="button"
-                    className="segment-time"
-                    disabled={disabled}
-                    title={`${time(item.start)} – ${time(item.end)}`}
-                    aria-label={`${action} segment ${item.id} od ${time(item.start)}`}
-                    onClick={() => toggle(item)}
-                  >
-                    <Icon size={13} fill="currentColor" />
-                    {time(item.start)}
-                  </button>
-                  {item.speaker && (
+                  {linkOnly ? (
+                    <span className="segment-timestamp" title={interval}>
+                      {time(item.start)}
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="segment-time"
+                      disabled={disabled}
+                      title={interval}
+                      aria-label={`${action} segment ${item.id} od ${time(item.start)}`}
+                      onClick={() => toggle(item)}
+                    >
+                      <Icon size={13} fill="currentColor" />
+                      {time(item.start)}
+                    </button>
+                  )}
+                  {!linkOnly && item.speaker && (
                     <small className="speaker">Mówca {item.speaker}</small>
                   )}
                 </th>

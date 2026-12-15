@@ -40,6 +40,8 @@ export const languages = [
 ];
 export interface Job {
   job_id: string;
+  video_id: string | null;
+  automatic: boolean;
   filename: string;
   stage: string;
   message: string;
@@ -72,13 +74,28 @@ export function time(t: number) {
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 }
-export function busy(job?: Job) {
+export function busy(job?: Pick<Job, "stage">) {
   return (
     !!job &&
-    ["uploaded", "transcribing", "translating", "synthesizing"].includes(
-      job.stage,
-    )
+    [
+      "uploaded",
+      "captions",
+      "transcribing",
+      "translating",
+      "synthesizing",
+    ].includes(job.stage)
   );
+}
+export function projectStep(
+  job: Pick<Job, "stage" | "video_id" | "engine" | "target_lang">,
+  count: number,
+  returnToVoice: boolean,
+) {
+  if (!count) return 0;
+  if (returnToVoice) return 3;
+  if (job.stage === "done") return job.video_id ? 5 : 4;
+  if (job.engine && job.target_lang) return 3;
+  return job.target_lang || job.video_id ? 2 : 1;
 }
 export function json(data: unknown, method = "POST"): RequestInit {
   return {

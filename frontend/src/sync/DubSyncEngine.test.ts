@@ -185,6 +185,24 @@ it("resumes inside a line after pause and buffering, then tracks both seek direc
   engine.destroy();
 });
 
+it("lets a short last word finish at the natural end, but cuts it on pause", () => {
+  const { engine, sources, seek, changeState } = setup();
+  seek(11.5);
+  changeState(1);
+  advance(110);
+  changeState(0);
+  advance(400);
+  expect(sources.at(-1)!.stop).not.toHaveBeenCalled();
+  sources.at(-1)!.onended?.();
+  seek(11.5);
+  changeState(1);
+  expect(sources).toHaveLength(2);
+  advance(100);
+  changeState(2);
+  expect(sources.at(-1)!.stop).toHaveBeenCalledOnce();
+  engine.destroy();
+});
+
 it("handles playback speed and offsets without restarting sources on volume changes", () => {
   const { engine, player, sources, gain, changeState, speed, assertSynced } =
     setup();

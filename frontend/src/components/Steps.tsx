@@ -1,6 +1,6 @@
 import { Check } from "lucide-react";
 const steps = [
-  "Wgraj audio",
+  "Źródło",
   "Transkrypcja",
   "Tłumaczenie",
   "Lektor",

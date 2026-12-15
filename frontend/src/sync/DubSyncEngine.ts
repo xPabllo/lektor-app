@@ -22,6 +22,7 @@ interface Player {
   getPlaybackRate(): number;
 }
 
+const ENDED = 0;
 const PLAYING = 1;
 const POLL_MS = 80;
 const LOOKAHEAD = 0.25;
@@ -43,6 +44,7 @@ export class DubSyncEngine {
   private previous: { media: number; audio: number; rate: number } | null =
     null;
   private cursor = 0;
+  private finishing = false;
   private volume: number | null = null;
   private destroyed = false;
 
@@ -73,6 +75,7 @@ export class DubSyncEngine {
     }
     this.sources.clear();
     this.previous = null;
+    this.finishing = false;
     this.cursor = 0;
   }
 
@@ -119,6 +122,7 @@ export class DubSyncEngine {
     const now = this.context.currentTime;
     const cue = currentCue(this.cues, t);
     if (state === PLAYING) {
+      if (this.finishing) this.stopSources();
       const rate = this.player.getPlaybackRate() || 1;
       const prev = this.previous;
       if (prev) {
@@ -130,7 +134,18 @@ export class DubSyncEngine {
       this.schedule(t, now, rate);
       this.previous = { media: t, audio: now, rate };
     } else if (this.previous) {
-      this.stopSources();
+      // Let the last syllables of an already playing line finish at the natural end.
+      // Pausing, buffering and seeking must still cut the audio immediately.
+      const { media, audio, rate } = this.previous;
+      this.finishing =
+        state === ENDED &&
+        cue !== null &&
+        cue === this.cues.at(-1) &&
+        media >= cue.start &&
+        Math.abs(t - media) < SEEK_THRESHOLD &&
+        (cue.end - media) / rate <= 1 &&
+        now - audio <= 1;
+      if (!this.finishing) this.stopSources();
     }
     this.adjustVolume(state === PLAYING && cue !== null);
     this.onCue(cue, t);

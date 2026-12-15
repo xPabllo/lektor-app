@@ -18,6 +18,19 @@
   padding-top: 24px;
   border-top: 1px solid var(--line);
 }
+.youtube-direct .cinema {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+}
+.youtube-direct .hint {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.youtube [role="alert"] .link {
+  margin-inline-start: 4px;
+}
 .player,
 .player iframe {
   width: 100%;
@@ -111,7 +124,7 @@
 }
 @media (max-width: 850px) {
   .cinema {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .caption {
     min-height: 52px;

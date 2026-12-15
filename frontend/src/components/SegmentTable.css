@@ -42,6 +42,14 @@
   background: #6142e8;
   color: white;
 }
+.segment-timestamp {
+  display: inline-block;
+  margin-inline: 6px;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 34px;
+}
 .segment-playing {
   background: var(--tint);
 }

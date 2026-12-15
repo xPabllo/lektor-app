@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import {
   api,
   busy,
+  projectStep,
   json,
   type Job,
   type Health,
@@ -23,6 +24,18 @@ export function useProject() {
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
   const returnToVoice = useRef(false);
+  const prepared = useRef<AudioContext | null>(null);
+  function takeAudio() {
+    const audio = prepared.current;
+    prepared.current = null;
+    return audio;
+  }
+  useEffect(
+    () => () => {
+      void takeAudio()?.close();
+    },
+    [],
+  );
   const base = "/jobs/" + id;
   const pending = busy(job);
   const translated = !!items.length && items.every((s) => s.translated_text);
@@ -73,19 +86,8 @@ export function useProject() {
         setJob(next);
         setLoading(false);
         setDirty(false);
-        setStep(
-          !list.length
-            ? 0
-            : returnToVoice.current
-              ? 3
-              : next.stage === "done"
-                ? 4
-                : next.engine && next.target_lang
-                  ? 3
-                  : next.target_lang
-                    ? 2
-                    : 1,
-        );
+        if (next.stage !== "done") void takeAudio()?.close();
+        setStep(projectStep(next, list.length, returnToVoice.current));
         setError(next.error || "");
         returnToVoice.current = false;
       } catch (e) {
@@ -95,6 +97,7 @@ export function useProject() {
             return;
           }
           setError((e as Error).message);
+          void takeAudio()?.close();
           setLoading(false);
           setJob(undefined);
         }
@@ -115,7 +118,10 @@ export function useProject() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  function open(next: string) {
+  function open(next: string, audio: AudioContext | null = null) {
+    void takeAudio()?.close();
+    prepared.current = audio;
+    window.scrollTo(0, 0);
     history.replaceState(null, "", location.pathname + "#" + next);
     setId(next);
     setStep(0);
@@ -123,6 +129,24 @@ export function useProject() {
     setJob(undefined);
     setError("");
     setLoading(true);
+  }
+  async function cancel() {
+    setSaving(true);
+    try {
+      await api(base + "/cancel", json({}));
+      void takeAudio()?.close();
+      history.replaceState(null, "", location.pathname);
+      setId("");
+      setItems([]);
+      setJob(undefined);
+      setStep(0);
+      setError("");
+      setLoading(false);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
   }
   function change(item: Segment) {
     setItems((current) => current.map((s) => (s.id === item.id ? item : s)));
@@ -153,6 +177,7 @@ export function useProject() {
   }
   function go(to: number) {
     return perform((saved) => {
+      if (to !== 5) void takeAudio()?.close();
       setStep(to >= 4 && saved.some((s) => !s.tts_file) ? 3 : to);
       window.scrollTo(0, 0);
     });
@@ -184,6 +209,8 @@ export function useProject() {
     done,
     go,
     open,
+    cancel,
+    takeAudio,
     change,
     run,
     perform,

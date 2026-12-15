@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { Link2, Mic, MicOff, RotateCcw, Youtube } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link2, Mic, MicOff, Play, RotateCcw, Youtube } from "lucide-react";
 import { api } from "../api/client";
 import { youtubeId } from "../sync/youtubeId";
 import { createPlayer, type YTPlayer } from "../sync/youtube";
@@ -37,14 +37,29 @@ function Karaoke({ cue, t }: Caption) {
   );
 }
 
-function Player({ id, base }: { id: string; base: string }) {
+interface Props {
+  base: string;
+  videoId?: string | null;
+  takeAudio?: () => AudioContext | null;
+}
+
+function Player({
+  id,
+  base,
+  automatic = false,
+  takeAudio,
+}: Pick<Props, "base" | "takeAudio"> & { id: string; automatic?: boolean }) {
   const mount = useRef<HTMLDivElement>(null);
   const player = useRef<YTPlayer | null>(null);
   const engine = useRef<DubSyncEngine | null>(null);
   const context = useRef<AudioContext | null>(null);
   const request = useRef<AbortController | null>(null);
+  const take = useRef(takeAudio);
+  const consumed = useRef(false);
+  const [attempt, setAttempt] = useState(0);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [playBlocked, setPlayBlocked] = useState(false);
   const [caption, setCaption] = useState<Caption>({ cue: null, t: 0 });
   const [enabled, setEnabled] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -55,48 +70,10 @@ function Player({ id, base }: { id: string; base: string }) {
     ducking: false,
   }));
   const current = useRef(settings);
+
   useEffect(() => {
-    let disposed = false;
-    createPlayer(
-      mount.current!,
-      id,
-      (state) => {
-        if (!disposed) engine.current?.setState(state);
-      },
-      (message) => {
-        if (!disposed) {
-          release();
-          setEnabled(false);
-          setReady(false);
-          setError(message);
-        }
-      },
-    )
-      .then((instance) => {
-        if (disposed) {
-          instance.destroy();
-          return;
-        }
-        player.current = instance;
-        setReady(true);
-      })
-      .catch((e: Error) => {
-        if (!disposed) setError(e.message);
-      });
-    function release() {
-      request.current?.abort();
-      engine.current?.destroy();
-      if (context.current) void context.current.close();
-      context.current = null;
-      engine.current = null;
-    }
-    return () => {
-      disposed = true;
-      release();
-      player.current?.destroy();
-      player.current = null;
-    };
-  }, [id]);
+    take.current = takeAudio;
+  }, [takeAudio]);
 
   function adjust(delta: Partial<SyncSettings>) {
     const next = { ...settings, ...delta };
@@ -105,68 +82,169 @@ function Player({ id, base }: { id: string; base: string }) {
     if (delta.offset !== undefined) saveOffset(id, next.offset);
     engine.current?.update(next);
   }
-  function disable() {
+  const release = useCallback(() => {
     request.current?.abort();
+    request.current = null;
     engine.current?.destroy();
     engine.current = null;
-    if (context.current) void context.current.close();
+    if (context.current && context.current.state !== "closed")
+      void context.current.close();
     context.current = null;
+  }, []);
+
+  const disable = useCallback(() => {
+    release();
     setCaption({ cue: null, t: 0 });
     setEnabled(false);
     setProgress(null);
-  }
-  async function start() {
-    const yt = player.current;
-    if (!yt) return;
-    const controller = new AbortController();
-    request.current = controller;
-    const signal = controller.signal;
+    setPlayBlocked(false);
+  }, [release]);
+
+  const start = useCallback(
+    async (primed?: AudioContext) => {
+      const yt = player.current;
+      if (!yt || request.current) return;
+      const controller = new AbortController();
+      request.current = controller;
+      const signal = controller.signal;
+      setError("");
+      setProgress(0);
+      try {
+        // Only a user click may create a fresh context. Paste can hand us a running one.
+        const audio =
+          primed ?? new AudioContext({ latencyHint: "interactive" });
+        context.current = audio;
+        if (audio.state !== "running") await audio.resume();
+        if (signal.aborted) return;
+        const cues = await api<Cue[]>(base + "/manifest", { signal });
+        const buffers = await decodeCues(audio, cues, signal, setProgress);
+        if (signal.aborted) return;
+        engine.current = new DubSyncEngine(
+          yt,
+          audio,
+          cues,
+          buffers,
+          current.current,
+          (cue, t) => setCaption({ cue, t }),
+        );
+        engine.current.setState(yt.getPlayerState());
+        setEnabled(true);
+        setProgress(null);
+        if (automatic) {
+          if (audio.state === "running") yt.playVideo();
+          else setPlayBlocked(true);
+        }
+      } catch (e) {
+        if (signal.aborted) return;
+        disable();
+        setError(
+          e instanceof Error &&
+            !(e instanceof DOMException) &&
+            !(e instanceof TypeError)
+            ? e.message
+            : "Nie udało się wczytać głosu. Sprawdź połączenie z aplikacją i spróbuj ponownie.",
+        );
+      }
+    },
+    [automatic, base, disable],
+  );
+
+  useEffect(() => {
+    const connection = new AbortController();
+    const { signal } = connection;
+    setReady(false);
     setError("");
-    setProgress(0);
-    try {
-      // Resume in the initiating click, before the first network request.
-      const audio = new AudioContext({ latencyHint: "interactive" });
-      context.current = audio;
-      await audio.resume();
-      const cues = await api<Cue[]>(base + "/manifest", { signal });
-      const buffers = await decodeCues(audio, cues, signal, setProgress);
-      if (signal.aborted) return;
-      engine.current = new DubSyncEngine(
-        yt,
-        audio,
-        cues,
-        buffers,
-        current.current,
-        (cue, t) => setCaption({ cue, t }),
-      );
-      engine.current.setState(yt.getPlayerState());
-      setEnabled(true);
-      setProgress(null);
-    } catch (e) {
+    disable();
+    function failed(message: string) {
       if (signal.aborted) return;
       disable();
-      setError(
-        e instanceof Error &&
-          !(e instanceof DOMException) &&
-          !(e instanceof TypeError)
-          ? e.message
-          : "Nie udało się wczytać głosu. Sprawdź połączenie z aplikacją i spróbuj ponownie.",
-      );
+      setReady(false);
+      setError(message);
     }
+    createPlayer(
+      mount.current!,
+      id,
+      (state) => {
+        if (state === 1 && context.current?.state === "running")
+          setPlayBlocked(false);
+        engine.current?.setState(state);
+      },
+      failed,
+      () => setPlayBlocked(true),
+      signal,
+    )
+      .then((instance) => {
+        if (signal.aborted) {
+          instance.destroy();
+          return;
+        }
+        player.current = instance;
+        setReady(true);
+        if (!automatic || consumed.current) return;
+        consumed.current = true;
+        const audio = take.current?.();
+        if (audio?.state === "running") void start(audio);
+        else if (audio && audio.state !== "closed") void audio.close();
+      })
+      .catch((e: Error) => failed(e.message));
+    return () => {
+      connection.abort();
+      release();
+      player.current?.destroy();
+      player.current = null;
+    };
+  }, [id, attempt, automatic, disable, release, start]);
+
+  function resume() {
+    const audio = context.current;
+    const yt = player.current;
+    if (!audio || !yt) return;
+    if (audio.state !== "running") {
+      void audio.resume().catch(() => {
+        if (context.current === audio) {
+          disable();
+          setError("Nie udało się wznowić dźwięku. Włącz lektora ponownie.");
+        }
+      });
+    }
+    yt.playVideo();
+    if (yt.getPlayerState() === 1) setPlayBlocked(false);
   }
   return (
     <>
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert">
+          {error}{" "}
+          {!ready && (
+            <button className="link" onClick={() => setAttempt((n) => n + 1)}>
+              <RotateCcw size={15} /> Spróbuj ponownie
+            </button>
+          )}
+        </p>
+      )}
       <div className="cinema">
         <div>
           <div className="player" ref={mount} />
           <Karaoke {...caption} />
         </div>
         <div className="controls">
+          {enabled && playBlocked && (
+            <>
+              <button className="primary" onClick={resume}>
+                <Play size={17} /> Odtwórz z lektorem
+              </button>
+              <small>
+                Jeśli odtwarzanie się nie rozpocznie, kliknij przycisk
+                odtwarzania na filmie.
+              </small>
+            </>
+          )}
           <button
             className={enabled ? "secondary" : "primary"}
             disabled={!ready}
-            onClick={enabled || progress !== null ? disable : start}
+            onClick={
+              enabled || progress !== null ? disable : () => void start()
+            }
           >
             {enabled ? (
               <>
@@ -175,6 +253,11 @@ function Player({ id, base }: { id: string; base: string }) {
               </>
             ) : progress !== null ? (
               "Anuluj ładowanie"
+            ) : automatic ? (
+              <>
+                <Play size={17} />
+                {ready || error ? "Odtwórz z lektorem" : "Łączenie z YouTube…"}
+              </>
             ) : (
               <>
                 <Mic size={17} />
@@ -244,10 +327,27 @@ function Player({ id, base }: { id: string; base: string }) {
   );
 }
 
-export function YouTubeDub({ base }: { base: string }) {
+export function YouTubeDub({ base, videoId, takeAudio }: Props) {
   const [url, setUrl] = useState("");
   const [video, setVideo] = useState({ id: "", version: 0 });
   const [error, setError] = useState("");
+  if (videoId) {
+    return (
+      <section className="panel youtube youtube-direct">
+        <Player
+          key={base + "/" + videoId}
+          id={videoId}
+          automatic
+          base={base}
+          takeAudio={takeAudio}
+        />
+        <p className="hint">
+          Steruj filmem w odtwarzaczu YouTube. Lektor reaguje na pauzę,
+          wznowienie i przewijanie.
+        </p>
+      </section>
+    );
+  }
   return (
     <section className="panel youtube">
       <form

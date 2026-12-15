@@ -54,6 +54,16 @@ def test_last_slot() -> None:
     assert timing.slot([segment(1, 3.25, 4.5)], 0) == 2.25
 
 
+def test_last_caption_has_no_guaranteed_trailing_silence() -> None:
+    items = [segment(1, 1, 2, 1.5), segment(2, 3.25, 4.5, 1.55)]
+    assert timing.slot(items, 0, last_padding=0) == 2.25
+    assert timing.slot(items, 1, last_padding=0) == 1.25
+    timing.schedule(items, last_padding=0)
+    assert not items[0].overflow and items[1].overflow
+    timing.schedule(items)
+    assert not items[1].overflow
+
+
 @pytest.mark.parametrize("factor", [0.2, 1.25, 2.0, 2.5, 6.0, 10.2])
 def test_filter_chain(factor: float) -> None:
     rates = [float(part.removeprefix("atempo=")) for part in timing.atempo(factor).split(",")]

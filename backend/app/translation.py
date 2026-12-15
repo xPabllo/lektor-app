@@ -78,14 +78,14 @@ def translate(job: Job, target: str, provider: str) -> None:
     items = storage.segments(job.job_id)
     source = job.source_lang or "en"
     jobs.report(job, 1, "Przygotowywanie tłumacza…")
-    translator = get_translator(provider)
+    translator = get_translator(provider) if source != target else None
     jobs.report(job, 1, "Tłumaczenie segmentów…")
     for i, s in enumerate(items):
         previous = items[i - 1].text if i else ""
         following = items[i + 1].text if i + 1 < len(items) else ""
         text = (
             s.text
-            if source == target
+            if translator is None
             else translator.translate(s.text, source, target, previous, following)
         )
         if not text.strip():
@@ -102,8 +102,9 @@ def translate(job: Job, target: str, provider: str) -> None:
         job.target_lang = target
         invalidate_track(job)
         storage.write_segments(job.job_id, items)
-        job.stage = "translated"
-        jobs.report(job, 100, "Tłumaczenie jest gotowe.")
+        if not job.automatic:
+            job.stage = "translated"
+            jobs.report(job, 100, "Tłumaczenie jest gotowe.")
 
 
 @router.post("/jobs/{job_id}/translate", status_code=202)

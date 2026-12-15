@@ -6,9 +6,9 @@
 
 | Próba | Wynik |
 |---|---|
-| pytest bez ciężkich modeli | 46 zaliczonych |
+| pytest bez ciężkich modeli | 61 zaliczonych |
 | pytest z prawdziwymi modelami | 5 zaliczonych, 1 pominięty z powodu braku wag XTTS-v2 |
-| Vitest | 29 zaliczonych |
+| Vitest | 33 zaliczone |
 | Ruff, ESLint, Prettier, TypeScript i kompilacja Vite | Przeszły |
 | Ekrany od 320 do 1440 px | Sprawdzono szerokość strony, edycję i tryby jasny oraz ciemny |
 | MP3, WAV, M4A, OGG | Dekodowanie do WAV 16 kHz, mono, PCM 16-bit |
@@ -29,6 +29,13 @@ W polskim dialogu wykryto cztery segmenty dwóch mówców w kolejności 1, 2, 1,
 W teście z oficjalnym odtwarzaczem sprawdzono planowanie na zegarze Web Audio. Po przewinięciu do 13,671 s odtworzono fragment zaczynający się przy 12,300 s od pozycji 1,371 s. Po cofnięciu do 4,706 s odtworzono fragment z 3,840 s od pozycji 0,866 s. W ciszy odtwarzacz zgłosił głośność 80%, po powrocie mowy 25%.
 
 Próbka z lektorem i film demonstracyjny miały niezależną treść. Test sprawdzał sterowanie czasem. Próg 150 ms sprawdzono w Vitest na kontrolowanym zegarze. Nie mierzono opóźnienia głośników ani zgodności treści z obrazem.
+
+## Dwa źródła na ekranie startowym
+
+- W Chrome sprawdzono wklejenie adresu skróconego z dodatkowym parametrem. Aplikacja wysłała jedno żądanie utworzenia zadania z samym identyfikatorem filmu. Dla publicznego filmu z angielskimi napisami zaimportowała 5 fragmentów, wykonała tłumaczenie NLLB i syntezę Piper Darkman. Odtwarzacz uruchomił się automatycznie. Web Audio zarejestrowało start wszystkich 5 fragmentów. Po odświeżeniu wystarczył przycisk „Odtwórz z lektorem”.
+- Pobrano MP3 lektora, SRT oryginału i tłumaczenia oraz TXT. Dwa zdania przekroczyły dostępny czas, co aplikacja oznaczyła ostrzeżeniem. Ostatni napis kończył się w 18,881 s, a MP3 z pełną końcówką głosu w 19,453 s. Przy odtwarzaniu filmu wszystkie pięć źródeł Web Audio zakończyło się naturalnie. Po skróceniu i ponownym wygenerowaniu ostatniej wypowiedzi ścieżka miała 18,881 s. Czasy napisów nie muszą odpowiadać rzeczywistym granicom mowy.
+- Zweryfikowano też wklejenie pliku MP3 przez zdarzenie schowka w Chrome, jego transkrypcję, korektę, tłumaczenie i syntezę głosem Gosia. Dostępnych było pięć plików do pobrania, w tym miks oryginału i lektora. Przełączanie źródła przed rozpoczęciem zadania zachowało wybrany plik.
+- Sprawdzono szerokość obu formularzy w przedziale 320–1440 px, odrzucenie obcej domeny, anulowanie automatycznego zadania, komunikat o niedostępnym filmie oraz powrót do wyboru pliku. Testy API z atrapami obejmują też brak napisów, odmowę dostępu, polskie napisy oraz brak miksu, klonowania i rozpoznawania mówców dla samego linku.
 
 ## Zakres pozostałych testów
 

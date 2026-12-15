@@ -107,9 +107,9 @@ def main() -> None:
         "--skip-install", action="store_true", help="Pomiń instalację zależności"
     )
     args = parser.parse_args()
-    if not (3, 11) <= sys.version_info[:2] <= (3, 13):
+    if sys.version_info[:2] < (3, 11):  # noqa: UP036 - bootstrap may run under an older interpreter
         raise SystemExit(
-            "Utwórz środowisko .venv z Pythonem 3.11–3.13. Zalecana wersja to 3.12."
+            "Utwórz środowisko .venv z Pythonem 3.11 lub nowszym. Zalecana wersja to 3.12."
         )
     npm = shutil.which("npm.cmd" if WINDOWS else "npm")
     if not npm or not shutil.which("node"):

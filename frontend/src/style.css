@@ -638,3 +638,62 @@ input[type="range"] {
     font-size: 14px;
   }
 }
+
+.model-note {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 550;
+  color: var(--muted);
+}
+@media (max-width: 390px) {
+  .model-note {
+    font-size: 10px;
+  }
+  .top .health {
+    font-size: 10px;
+  }
+  .brand {
+    font-size: 16px;
+  }
+}
+@media (max-height: 820px) and (min-width: 981px) {
+  .top {
+    height: 65px;
+  }
+  .steps {
+    margin: 31px 0 34px;
+  }
+  .title {
+    margin-bottom: 20px;
+  }
+  .upload {
+    padding: 24px;
+  }
+  .drop {
+    min-height: 240px;
+    padding: 17px;
+  }
+  .wave {
+    height: 72px;
+    margin-bottom: 10px;
+  }
+  .drop p {
+    margin-bottom: 16px;
+  }
+  .actions {
+    margin-top: 20px;
+    padding-top: 20px;
+  }
+  .upload .fields {
+    margin-top: 19px;
+  }
+}
+
+@media (max-width: 700px) {
+  .steps .passed svg {
+    display: none;
+  }
+  .steps .passed span::before {
+    content: attr(data-step);
+  }
+}

@@ -95,6 +95,8 @@ def translate(job: Job, target: str, provider: str) -> None:
         clear_audio(s)
         jobs.report(job, max(1, int((i + 1) * 99 / len(items))))
     with storage.lock:
+        job.engine = None
+        job.voice = None
         job.provider = provider
         job.target_lang = target
         invalidate_track(job)

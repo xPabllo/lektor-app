@@ -12,7 +12,7 @@ try {
             & $interpreter -m venv --without-pip .venv
         } elseif (Get-Command py -ErrorAction SilentlyContinue) {
             $installed = py -0 | Out-String
-            $version = '3.12', '3.11', '3.13' | Where-Object {
+            $version = '3.12', '3.11', '3.13', '3.14' | Where-Object {
                 $installed.Contains($_)
             } | Select-Object -First 1
             if (-not $version) { throw 'Zainstaluj Python 3.12 lub uv.' }

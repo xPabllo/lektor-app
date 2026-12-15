@@ -10,11 +10,12 @@ from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.exceptions import HTTPException as StarletteError
 
 from . import jobs, storage, synthesis, translation
 from .audio.ffmpeg_utils import FFMPEG_HINT
 from .config import ROOT, settings
-from .models import Job, Segment, WhisperModel
+from .models import LANGUAGES, Job, Segment, WhisperModel
 from .stt.whisper_stt import has_cuda
 from .translate.base import providers
 
@@ -62,6 +63,30 @@ MAX_BYTES = 200 * 1024 * 1024
 DOWNLOADS = {"original.srt", "translated.srt", "dub.mp3", "transcript.txt"}
 
 
+@app.exception_handler(StarletteError)
+async def http_error(_: Request, exc: StarletteError) -> JSONResponse:
+    labels = {
+        "Method Not Allowed": "Ta metoda jest niedostępna.",
+        "Not Found": "Nie znaleziono zasobu.",
+    }
+    return JSONResponse(
+        status_code=exc.status_code,
+        headers=exc.headers,
+        content={"detail": labels.get(exc.detail, exc.detail)},
+    )
+
+
+@app.exception_handler(Exception)
+async def unexpected_error(_: Request, exc: Exception) -> JSONResponse:
+    logger.error("Request failed", exc_info=exc)
+    return JSONResponse(
+        status_code=500,
+        content={
+            "detail": "Nie udało się wykonać operacji. Sprawdź log aplikacji i miejsce na dysku."
+        },
+    )
+
+
 @app.exception_handler(RequestValidationError)
 async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
     return JSONResponse(
@@ -86,6 +111,10 @@ def upload(
     ext = Path(name).suffix.lower()
     if ext not in MIME or (file.content_type or "").split(";")[0].lower() not in MIME[ext]:
         raise HTTPException(415, "Wybierz nagranie MP3, WAV, M4A lub OGG o zgodnym typie audio.")
+    if source_lang not in (None, "auto") and source_lang not in LANGUAGES:
+        raise HTTPException(
+            422, "Wybierz język nagrania z listy albo użyj wykrywania automatycznego."
+        )
     if file.size == 0:
         raise HTTPException(400, "Plik jest pusty. Wybierz inne nagranie.")
     if file.size and file.size > MAX_BYTES:

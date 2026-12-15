@@ -95,7 +95,18 @@ export function Uploader({
   async function submit() {
     if (!file) return;
     const body = new FormData();
-    body.append("file", file);
+    const type: Record<string, string> = {
+      mp3: "audio/mpeg",
+      wav: "audio/wav",
+      m4a: "audio/mp4",
+      ogg: "audio/ogg",
+    };
+    const ext = file.name.split(".").pop()!.toLowerCase();
+    body.append(
+      "file",
+      file.type ? file : file.slice(0, file.size, type[ext]),
+      file.name,
+    );
     body.append("whisper_model", model);
     body.append("source_lang", lang);
     setSending(true);
@@ -211,7 +222,8 @@ export function Uploader({
           <label>
             <span>
               <Cpu />
-              Model Whisper
+              Model Whisper{" "}
+              <small className="model-note">szybciej ↔ dokładniej</small>
             </span>
             <div className="select">
               <select

@@ -11,6 +11,7 @@ import {
 export function useProject() {
   const [health, setHealth] = useState<Health>();
   const [error, setError] = useState("");
+  const [connectionError, setConnectionError] = useState("");
   const [id, setId] = useState(
     () => location.hash.slice(1).match(/^[0-9a-f]{32}$/)?.[0] || "",
   );
@@ -27,19 +28,40 @@ export function useProject() {
   const done = translated && items.every((s) => s.tts_file);
   const until = done ? 5 : translated ? 3 : items.length ? 2 : 0;
   useEffect(() => {
-    api<Health>("/health")
-      .then(setHealth)
-      .catch((e) => setError(e.message));
+    let active = true;
+    let retry: number;
+    function connect() {
+      api<Health>("/health")
+        .then((result) => {
+          if (active) {
+            setConnectionError("");
+            setHealth(result);
+          }
+        })
+        .catch((e) => {
+          if (active) {
+            setConnectionError(e.message);
+            retry = window.setTimeout(connect, 1800);
+          }
+        });
+    }
+    connect();
+    return () => {
+      active = false;
+      clearTimeout(retry);
+    };
   }, []);
   useEffect(() => {
     if (!id) return;
     let disposed = false;
     let timer: number;
+    let failures = 0;
     async function poll() {
       try {
         const next = await api<Job>(base);
         if (disposed) return;
         if (busy(next)) {
+          failures = 0;
           setJob(next);
           timer = window.setTimeout(poll, 1000);
           return;
@@ -64,6 +86,10 @@ export function useProject() {
         setError(next.error || "");
       } catch (e) {
         if (!disposed) {
+          if (++failures < 3) {
+            timer = window.setTimeout(poll, 1200);
+            return;
+          }
           setError((e as Error).message);
           setLoading(false);
           setJob(undefined);
@@ -143,7 +169,7 @@ export function useProject() {
     base,
     step,
     until,
-    error,
+    error: connectionError || error,
     setError,
     loading,
     pending,

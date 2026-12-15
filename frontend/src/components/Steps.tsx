@@ -32,7 +32,7 @@ export function Steps({
               aria-label={label}
               disabled={disabled || i > until}
             >
-              <span>
+              <span data-step={i + 1}>
                 {i < until && i !== step ? (
                   <Check size={17} strokeWidth={2.5} />
                 ) : (

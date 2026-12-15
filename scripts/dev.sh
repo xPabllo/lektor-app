@@ -5,7 +5,7 @@ if [[ ! -x .venv/bin/python ]]; then
     if command -v uv >/dev/null; then
         uv venv --python 3.12 .venv
     else
-        for python in python3.12 python3.11 python3.13 python3; do
+        for python in python3.12 python3.11 python3.13 python3.14 python3; do
             if command -v "$python" >/dev/null; then
                 "$python" -m venv .venv
                 break

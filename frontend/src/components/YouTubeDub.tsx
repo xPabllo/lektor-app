@@ -251,6 +251,7 @@ export function YouTubeDub({ base }: { base: string }) {
   return (
     <section className="panel youtube">
       <form
+        noValidate
         onSubmit={(e) => {
           e.preventDefault();
           const id = youtubeId(url.trim());
@@ -269,6 +270,7 @@ export function YouTubeDub({ base }: { base: string }) {
           </span>
           <input
             type="url"
+            inputMode="url"
             required
             placeholder="https://www.youtube.com/watch?v=…"
             value={url}

@@ -98,7 +98,7 @@ def transcribe(
         _preload_cublas()
         try:
             return recognize("cuda")
-        except RuntimeError as exc:
+        except (RuntimeError, ValueError, OSError) as exc:
             # CTranslate2 may see a GPU but fail while loading CUDA libraries at inference.
             if not any(k in str(exc).lower() for k in ("cuda", "cublas", "cudnn", "float16")):
                 raise

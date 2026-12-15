@@ -34,3 +34,9 @@
 - Po kliknięciu „Włącz lektora” powstaje AudioContext. Cztery równoległe zadania dekodują cały manifest do AudioBuffer. Dzięki temu przewijanie nie wymaga następnego pobrania. Kosztem jest zużycie pamięci przy długich filmach.
 - Zegar YouTube steruje czasem nagrania. Co 80 ms planujemy na zegarze Web Audio starty z wyprzedzeniem 250 ms. Kursor zastępuje zbiór odtworzonych zdań. Pauza, buforowanie, zmiana szybkości lub skok o ponad 0,75 s resetują aktywne źródła. Powrót w środek zdania wykorzystuje przesunięcie wewnątrz bufora.
 - Dodatnie przesunięcie przyspiesza lektora względem filmu. Wartość jest zapamiętywana osobno dla każdego identyfikatora YouTube. Płynne ściszanie reguluje głośność filmu, GainNode reguluje głos. Słowa tłumaczenia są podświetlane proporcjonalnie do czasu zdania, bo silniki mowy nie udostępniają jednolitych czasów słów.
+
+## 5. Odporność i zgodność
+
+- Vite może wystartować przed Uvicornem. Interfejs ponawia kontrolę gotowości oraz pojedyncze nieudane odczyty statusu. Kod startowy pozostaje wspólny dla obu systemów, żeby wystarczyła jedna komenda.
+- Na Windows używamy standardowego modułu venv do utworzenia środowiska również wtedy, gdy uv dostarcza interpreter. W ten sposób omijamy kłopot z zapisem zasobów PE w ścieżkach Windows. Opcjonalny pakiet cuBLAS można doinstalować tylko na stanowiskach z NVIDIA.
+- Na małych ekranach numery ukończonych etapów pozostają widoczne. Motyw wynika z preferencji systemu. Testy API zapisują dane w tymczasowych katalogach niezależnych od zadań użytkownika.

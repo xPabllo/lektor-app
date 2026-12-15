@@ -6,16 +6,25 @@ from pathlib import Path
 from typing import Annotated
 from uuid import uuid4
 
-from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Form, HTTPException, Query, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.exceptions import HTTPException as StarletteError
 
-from . import jobs, storage, synthesis, translation, youtube
+from . import history, jobs, storage, synthesis, translation, youtube
 from .audio.ffmpeg_utils import FFMPEG_HINT
 from .config import ROOT, settings
-from .models import LANGUAGES, Job, Segment, WhisperModel
+from .models import (
+    LANGUAGES,
+    HistoryEntry,
+    HistoryPage,
+    Job,
+    JobStatus,
+    RenameRequest,
+    Segment,
+    WhisperModel,
+)
 from .stt.whisper_stt import has_cuda
 from .translate.base import providers
 from .tts.xtts_engine import available as xtts_available
@@ -144,9 +153,42 @@ def upload(
     return {"job_id": job.job_id}
 
 
+@app.get("/api/history")
+def list_projects(
+    q: Annotated[str, Query(max_length=255)] = "",
+    source: history.Source = "all",
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0, le=2**63 - 1)] = 0,
+) -> HistoryPage:
+    with storage.lock:
+        rows, total = history.search(q, source, limit, offset)
+        items = []
+        for row in rows:
+            job = storage.read(row["job_id"])
+            items.append(
+                HistoryEntry(
+                    **job.model_dump(),
+                    title=row["title"],
+                    created_at=row["created_at"],
+                    updated_at=row["updated_at"],
+                    has_audio=(storage.directory(job.job_id) / "dub.mp3").is_file(),
+                )
+            )
+        return HistoryPage(items=items, total=total)
+
+
+@app.put("/api/history/{job_id}")
+def rename_project(job_id: str, request: RenameRequest) -> RenameRequest:
+    with storage.lock:
+        storage.read(job_id)
+        history.rename(job_id, request.title)
+        return request
+
+
 @app.get("/api/jobs/{job_id}")
-def status(job_id: str) -> Job:
-    return storage.read(job_id)
+def status(job_id: str) -> JobStatus:
+    with storage.lock:
+        return JobStatus(**storage.read(job_id).model_dump(), title=history.title(job_id))
 
 
 @app.get("/api/jobs/{job_id}/segments")

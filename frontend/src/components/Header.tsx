@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Health } from "../api/client";
+import { ProjectHistory } from "./ProjectHistory";
 
 const themes = [
   ["system", "Systemowy", Monitor],
@@ -19,10 +20,12 @@ const themes = [
 
 export function Header({
   children,
+  historyProps,
   still,
   setStill,
 }: {
   children: ReactNode;
+  historyProps: React.ComponentProps<typeof ProjectHistory>;
   still: boolean;
   setStill: (value: boolean) => void;
 }) {
@@ -73,6 +76,7 @@ export function Header({
         </div>
         {children}
         <div className="tools">
+          <ProjectHistory {...historyProps} />
           <div className="appearance" ref={menu}>
             <button
               type="button"
@@ -144,6 +148,11 @@ export function Header({
             transkrypcję. Wybierz język tłumaczenia i głos lektora. Gotową
             ścieżkę możesz pobrać lub odtworzyć z filmem, z którego pochodzi
             nagranie.
+          </p>
+          <p>
+            <strong>Wypróbuj inny głos.</strong> W kroku Lektor zmień głos lub
+            tempo i kliknij „Wygeneruj ponownie”. W Historii znajdziesz obie
+            wersje. Możesz nadać im nazwy i pobrać gotowe ścieżki MP3.
           </p>
           <p>
             Przy pierwszym użyciu aplikacja pobierze modele lokalne. Później

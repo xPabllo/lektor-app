@@ -6,6 +6,7 @@ import {
   Headphones,
   Mic,
   Play,
+  RotateCw,
   Square,
   Users,
 } from "lucide-react";
@@ -35,6 +36,7 @@ interface Props {
   setSettings: (next: VoiceSettings) => void;
   disabled: boolean;
   generate: () => void;
+  repeat: boolean;
   onError: (message: string) => void;
 }
 
@@ -62,6 +64,7 @@ export function VoicePicker({
   setSettings,
   disabled,
   generate,
+  repeat,
   onError,
 }: Props) {
   const canClone = !linkOnly && xtts && cloneLanguages.has(lang);
@@ -403,8 +406,15 @@ export function VoicePicker({
             generate();
           }}
         >
-          <Play size={17} />
-          Generuj lektora
+          {repeat ? (
+            <>
+              <RotateCw size={17} /> Wygeneruj ponownie
+            </>
+          ) : (
+            <>
+              <Play size={17} /> Generuj lektora
+            </>
+          )}
         </button>
       </div>
     </div>

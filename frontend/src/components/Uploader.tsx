@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { api, type Health, languages, json } from "../api/client";
 import { youtubeId } from "../sync/youtubeId";
+import { prepareAudio } from "../playbackLevel";
 import "./Uploader.css";
 import { SourceArt } from "./SourceArt";
 import { StudioStatus } from "./Header";
@@ -61,14 +62,7 @@ export function Uploader({
     }
     setSending(true);
     setError("");
-    // Prime the context during the user gesture, before the first network call.
-    let audio: AudioContext | null = null;
-    try {
-      audio = new AudioContext({ latencyHint: "interactive" });
-      void audio.resume().catch(() => {});
-    } catch {
-      // The player also offers a manual start if playback is blocked.
-    }
+    const audio = prepareAudio();
     try {
       const data = await api<{ job_id: string }>(
         "/jobs/youtube",

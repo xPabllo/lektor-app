@@ -26,40 +26,45 @@ def invalidate_track(job: Job) -> None:
         (root / filename).unlink(missing_ok=True)
 
 
+def apply_edits(job: Job, items: list[Segment], edits: list[Edit]) -> bool:
+    """Patch a detached snapshot and report whether its audio is stale. No file writes."""
+    by_id = {s.id: s for s in items}
+    changed = False
+    if not edits or len({e.id for e in edits}) != len(edits):
+        raise HTTPException(422, "Wybierz segmenty do poprawienia bez powtarzania ich numerów.")
+    for patch in edits:
+        s = by_id.get(patch.id)
+        if not s:
+            raise HTTPException(404, "Nie znaleziono segmentu.")
+        if patch.start not in (None, s.start) or patch.end not in (None, s.end):
+            raise HTTPException(422, "Nie można zmieniać czasu segmentów.")
+        text = patch.text.strip() if patch.text is not None else s.text
+        translated = (
+            patch.translated_text.strip()
+            if patch.translated_text is not None
+            else s.translated_text
+        )
+        if not text or (s.translated_text and not translated):
+            raise HTTPException(422, "Tekst segmentu nie może być pusty.")
+        if s.text != text:
+            s.text = text
+            s.edited = True
+        if s.translated_text != translated:
+            s.translated_text = translated
+            s.target_lang = job.target_lang or "pl"
+            job.target_lang = s.target_lang
+            s.edited = True
+            clear_audio(s)
+            changed = True
+    return changed
+
+
 @router.put("/jobs/{job_id}/segments")
 def edit(job_id: str, edits: list[Edit]) -> list[Segment]:
     with storage.lock:
         job = jobs.available(job_id)
         items = storage.segments(job_id)
-        by_id = {s.id: s for s in items}
-        changed = False
-        if not edits or len({e.id for e in edits}) != len(edits):
-            raise HTTPException(422, "Wybierz segmenty do poprawienia bez powtarzania ich numerów.")
-        for patch in edits:
-            s = by_id.get(patch.id)
-            if not s:
-                raise HTTPException(404, "Nie znaleziono segmentu.")
-            if patch.start not in (None, s.start) or patch.end not in (None, s.end):
-                raise HTTPException(422, "Nie można zmieniać czasu segmentów.")
-            text = patch.text.strip() if patch.text is not None else s.text
-            translated = (
-                patch.translated_text.strip()
-                if patch.translated_text is not None
-                else s.translated_text
-            )
-            if not text or (s.translated_text and not translated):
-                raise HTTPException(422, "Tekst segmentu nie może być pusty.")
-            if s.text != text:
-                s.text = text
-                s.edited = True
-            if s.translated_text != translated:
-                s.translated_text = translated
-                s.target_lang = job.target_lang or "pl"
-                job.target_lang = s.target_lang
-                s.edited = True
-                clear_audio(s)
-                changed = True
-        if changed:
+        if apply_edits(job, items, edits):
             invalidate_track(job)
         storage.write_segments(job_id, items)
         job.error = None

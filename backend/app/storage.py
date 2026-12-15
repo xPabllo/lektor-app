@@ -6,6 +6,7 @@ from threading import RLock
 from fastapi import HTTPException
 from pydantic import TypeAdapter
 
+from . import history
 from .config import settings
 from .export.srt import render_srt
 from .export.txt import render_txt
@@ -27,9 +28,12 @@ def atomic(path: Path, content: str) -> None:
     os.replace(temp, path)
 
 
-def save(job: Job) -> None:
+def save(job: Job, *, index: bool = True) -> None:
     with lock:
-        atomic(directory(job.job_id) / "job.json", job.model_dump_json(indent=2))
+        path = directory(job.job_id) / "job.json"
+        atomic(path, job.model_dump_json(indent=2))
+        if index:
+            history.record(job, path)
 
 
 def read(job_id: str) -> Job:
@@ -37,7 +41,10 @@ def read(job_id: str) -> Job:
         path = directory(job_id) / "job.json"
         if not path.is_file():
             raise HTTPException(404, "Nie znaleziono zadania.")
-        return Job.model_validate_json(path.read_bytes())
+        job = Job.model_validate_json(path.read_bytes())
+        if job.job_id != job_id:
+            raise HTTPException(404, "Nie znaleziono zadania.")
+        return job
 
 
 def segments(job_id: str) -> list[Segment]:

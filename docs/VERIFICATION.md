@@ -6,7 +6,7 @@
 
 | Próba | Wynik |
 |---|---|
-| pytest bez ciężkich modeli | 61 zaliczonych |
+| pytest bez ciężkich modeli | 77 zaliczonych |
 | pytest z prawdziwymi modelami | 5 zaliczonych, 1 pominięty z powodu braku wag XTTS-v2 |
 | Vitest | 33 zaliczone |
 | Ruff, ESLint, Prettier, TypeScript i kompilacja Vite | Przeszły |
@@ -49,3 +49,10 @@ Próbka z lektorem i film demonstracyjny miały niezależną treść. Test spraw
 - Po wyłączeniu animacji i przy systemowym ograniczeniu ruchu kolejne odczyty obrazu Canvas były identyczne. Po wznowieniu animacji obraz się zmieniał.
 - Przewijanie na wykresie pliku demonstracyjnego działało myszą i z klawiatury. Wskazanie 65% czasu wybrało 13,435 s przy długości 20,664 s. Zweryfikowano również zatrzymywanie dźwięku po wyjściu z odtwarzacza.
 - Powtórzono oba scenariusze w przeglądarce. Próbka MP3 przeszła przez transkrypcję, korektę, tłumaczenie i syntezę do pięciu plików. Wklejenie linku uruchomiło jedno zadanie, automatyczny start lektora i cztery eksporty. Po odświeżeniu strony zadziałał ręczny start odtwarzacza.
+
+## Historia i wersje
+
+- Przed i po ponownym uruchomieniu serwera sprawdzono obecność 11 wcześniejszych projektów. Testy SQLite na tymczasowych katalogach objęły import starego formatu, odzyskanie przerwanego zadania, pominięcie uszkodzonych danych, zachowanie nazw po restarcie, filtrowanie, wyszukiwanie polskich znaków i stronicowanie.
+- W Chrome sprawdzono panel historii przy szerokościach 320–1920 px, powrót do otwartego projektu, zmianę nazw oraz filtrowanie. MP3 pobrane bezpośrednio z historii porównano bajt po bajcie z nagraniem w katalogu projektu.
+- Na osobnej bazie testowej sprawdzono pełny przebieg od załadowania próbki MP3 przez Whisper, tłumaczenie i Piper do ponownego wygenerowania. Zmiana głosu Gosia na Darkman i poprawka przekładu trafiły do nowej wersji. Ponowienie dla zapisanych napisów YouTube otworzyło odtwarzacz i nie utworzyło miksu.
+- Sprawdzono zapis zmian przed przełączeniem projektu, wznowienie wersji roboczej, syntezę pojedynczego zmienionego zdania i powrót do wersji źródłowej. Pliki wcześniejszego projektu zachowały identyczne sumy SHA-256. Testy obejmują również błąd syntezy, niedostępną kolejkę i system plików bez dowiązań twardych.

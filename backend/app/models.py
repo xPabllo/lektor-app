@@ -35,6 +35,9 @@ class Segment(BaseModel):
 
 class Job(BaseModel):
     job_id: str
+    root_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    parent_id: str | None = Field(default=None, pattern=r"^[a-f0-9]{32}$")
+    version: int = Field(default=1, ge=1)
     filename: str
     video_id: str | None = None
     automatic: bool = False
@@ -51,6 +54,26 @@ class Job(BaseModel):
     voice: str | None = None
     max_tempo: float = 1.35
     speaker_voices: dict[int, str] = Field(default_factory=dict)
+
+
+class JobStatus(Job):
+    title: str | None = None
+
+
+class HistoryEntry(JobStatus):
+    created_at: str
+    updated_at: str
+    has_audio: bool
+
+
+class HistoryPage(BaseModel):
+    items: list[HistoryEntry]
+    total: int
+
+
+class RenameRequest(BaseModel):
+    title: str | None = Field(min_length=1, max_length=100, pattern=r"^[^\x00-\x1F\x7F]+$")
+    model_config = {"str_strip_whitespace": True}
 
 
 LANGUAGES = {
@@ -89,3 +112,12 @@ class SpeechRequest(BaseModel):
     speaker_voices: dict[int, str] | None = None
     voice: str | None = None
     max_tempo: float | None = Field(default=None, ge=1.0, le=4.0)
+
+
+class RegenerateRequest(SpeechRequest):
+    edits: list[Edit] | None = None
+
+
+class DraftResult(BaseModel):
+    job: JobStatus
+    items: list[Segment]

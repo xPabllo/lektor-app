@@ -5,7 +5,7 @@ from threading import Event
 
 from fastapi import HTTPException
 
-from . import storage
+from . import history, storage
 from .audio.ffmpeg_utils import normalize
 from .models import BUSY, Job, Stage
 from .stt.whisper_stt import transcribe
@@ -44,10 +44,11 @@ def report(job: Job, progress: int, message: str | None = None) -> None:
     if message:
         logger.info("%s %s: %s", job.job_id, job.stage, message)
         job.message = message
-    storage.save(job)
+    storage.save(job, index=bool(message) or job.stage not in BUSY)
 
 
 def recover() -> None:
+    records = []
     for path in (storage.settings.data_dir / "jobs").glob("*/job.json"):
         try:
             job = storage.read(path.parent.name)
@@ -56,8 +57,10 @@ def recover() -> None:
                 job.automatic = False
                 job.error = "Serwer został wyłączony podczas przetwarzania. Ponów ostatni krok."
                 report(job, 0, job.error)
+            records.append((job, path))
         except (ValueError, HTTPException, OSError):
             logger.warning("Cannot restore job %s", path.parent.name)
+    history.sync(records)
 
 
 def available(job_id: str) -> Job:

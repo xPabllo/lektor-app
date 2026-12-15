@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { prepareAudio } from "./playbackLevel";
 import {
   api,
   busy,
@@ -19,11 +20,11 @@ export function useProject() {
   const [job, setJob] = useState<Job>();
   const [items, setItems] = useState<Segment[]>([]);
   const [step, setStep] = useState(0);
-  const [revision, setRevision] = useState(0);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [loading, setLoading] = useState(Boolean(id));
   const returnToVoice = useRef(false);
+  const keepVoice = useRef(false);
   const prepared = useRef<AudioContext | null>(null);
   function takeAudio() {
     const audio = prepared.current;
@@ -66,7 +67,7 @@ export function useProject() {
     };
   }, []);
   useEffect(() => {
-    if (!id) return;
+    if (!id || !loading) return;
     let disposed = false;
     let timer: number;
     let failures = 0;
@@ -108,7 +109,7 @@ export function useProject() {
       disposed = true;
       clearTimeout(timer);
     };
-  }, [id, base, revision]);
+  }, [id, base, loading]);
   useEffect(() => {
     if (!dirty) return;
     function warn(e: BeforeUnloadEvent) {
@@ -123,6 +124,9 @@ export function useProject() {
     prepared.current = audio;
     window.scrollTo(0, 0);
     history.replaceState(null, "", location.pathname + "#" + next);
+    returnToVoice.current = false;
+    keepVoice.current = false;
+    setDirty(false);
     setId(next);
     setStep(0);
     setItems([]);
@@ -152,28 +156,78 @@ export function useProject() {
     setItems((current) => current.map((s) => (s.id === item.id ? item : s)));
     setDirty(true);
   }
-  async function save() {
-    if (!dirty) return items;
-    const edits = items.map(({ id, text, translated_text }) => ({
+  function edits() {
+    return items.map(({ id, text, translated_text }) => ({
       id,
       text,
       translated_text,
     }));
-    const result = await api<Segment[]>(base + "/segments", json(edits, "PUT"));
+  }
+  async function save() {
+    if (!dirty) return { items, base };
+    if (job?.stage === "done") {
+      const draft = await api<{ job: Job; items: Segment[] }>(
+        base + "/draft",
+        json(edits()),
+      );
+      const next = draft.job.job_id;
+      history.replaceState(null, "", location.pathname + "#" + next);
+      keepVoice.current = true;
+      setId(next);
+      setJob(draft.job);
+      setItems(draft.items);
+      setDirty(false);
+      return { items: draft.items, base: "/jobs/" + next };
+    }
+    const result = await api<Segment[]>(
+      base + "/segments",
+      json(edits(), "PUT"),
+    );
     setItems(result);
     setDirty(false);
-    return result;
+    return { items: result, base };
   }
-  async function perform(action: (saved: Segment[]) => void | Promise<void>) {
+  async function perform(
+    action: (saved: Segment[], savedBase: string) => void | Promise<void>,
+    saveFirst = true,
+  ) {
     setSaving(true);
     setError("");
     try {
-      await action(await save());
+      const saved = saveFirst ? await save() : { items, base };
+      await action(saved.items, saved.base);
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setSaving(false);
     }
+  }
+  function resume(next: string) {
+    return perform(() => open(next));
+  }
+  function renamed(project: string, title: string | null) {
+    setJob((current) =>
+      current?.job_id === project ? { ...current, title } : current,
+    );
+  }
+  function regenerate(settings: object = {}) {
+    const audio = job?.video_id ? prepareAudio() : null;
+    // Apply draft edits only to the new version, preserving the existing MP3.
+    return perform(async () => {
+      try {
+        const result = await api<{ job_id: string }>(
+          base + "/regenerate",
+          json({
+            ...settings,
+            edits: dirty ? edits() : undefined,
+          }),
+        );
+        open(result.job_id, audio);
+      } catch (e) {
+        void audio?.close();
+        throw e;
+      }
+    }, false);
   }
   function go(to: number) {
     return perform((saved) => {
@@ -183,12 +237,12 @@ export function useProject() {
     });
   }
   function run(path: string, body: unknown) {
-    return perform(async () => {
-      await api(base + path, json(body));
+    return perform(async (_, savedBase) => {
+      await api(savedBase + path, json(body));
       returnToVoice.current = path === "/diarize";
+      keepVoice.current = returnToVoice.current;
       setLoading(true);
       setJob(undefined);
-      setRevision((n) => n + 1);
       window.scrollTo(0, 0);
     });
   }
@@ -209,10 +263,14 @@ export function useProject() {
     done,
     go,
     open,
+    resume,
+    renamed,
+    regenerate,
     cancel,
     takeAudio,
     change,
     run,
     perform,
+    keepVoice,
   };
 }

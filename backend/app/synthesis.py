@@ -6,9 +6,10 @@ from tempfile import TemporaryDirectory
 from fastapi import APIRouter, HTTPException, Response
 from fastapi.responses import FileResponse
 
-from . import jobs, storage
+from . import history, jobs, storage, versions
 from .audio import mixer, timing
-from .models import Job, Segment, SpeechRequest
+from .models import DraftResult, Edit, Job, JobStatus, RegenerateRequest, Segment, SpeechRequest
+from .translation import apply_edits, clear_audio
 from .tts import xtts_engine
 from .tts.base import TTSEngine, get_engine, voices
 
@@ -130,11 +131,35 @@ def render(job: Job, items: list[Segment], seg_id: int | None) -> None:
             )
 
 
+@router.post("/jobs/{job_id}/draft")
+def save_draft(job_id: str, edits: list[Edit]) -> DraftResult:
+    with storage.lock:
+        parent = jobs.available(job_id)
+        items = storage.segments(job_id)
+        if parent.stage != "done" or not items or not all(s.tts_file for s in items):
+            raise HTTPException(409, "Nową wersję można zapisać po wygenerowaniu lektora.")
+        original = [s.text for s in items]
+        translated_changed = apply_edits(parent, items, edits)
+        job = parent
+        if translated_changed or original != [s.text for s in items]:
+            with versions.new_version(parent, items) as job:
+                job.stage = "translated" if translated_changed else "done"
+                jobs.report(job, 100, "Zapisano nową wersję.")
+        status = JobStatus(**job.model_dump(), title=history.title(job.job_id))
+        return DraftResult(job=status, items=items)
+
+
 def start(job_id: str, options: SpeechRequest, seg_id: int | None = None) -> dict[str, str]:
     with storage.lock:
         job = jobs.available(job_id)
         items = storage.segments(job_id)
-        if not job.target_lang or not items or not all(s.translated_text for s in items):
+        new_version = isinstance(options, RegenerateRequest)
+        if new_version:
+            if job.stage not in {"done", "translated"} or job.duration <= 0:
+                raise HTTPException(409, "Wybierz gotowe lub przetłumaczone nagranie.")
+            if options.edits is not None:
+                apply_edits(job, items, options.edits)
+        if not job.target_lang or not items or not all(s.translated_text.strip() for s in items):
             raise HTTPException(409, "Najpierw przetłumacz wszystkie segmenty.")
         if seg_id is not None and not any(s.id == seg_id for s in items):
             raise HTTPException(404, "Nie znaleziono segmentu.")
@@ -149,7 +174,8 @@ def start(job_id: str, options: SpeechRequest, seg_id: int | None = None) -> dic
             )
         mapping = options.speaker_voices
         if mapping is None:
-            mapping = job.speaker_voices if engine == job.engine and not options.voice else {}
+            keep_mapping = engine == job.engine and (new_version or not options.voice)
+            mapping = job.speaker_voices if keep_mapping else {}
         speakers = {s.speaker for s in items}
         if any(
             speaker not in speakers or value not in allowed for speaker, value in mapping.items()
@@ -159,6 +185,12 @@ def start(job_id: str, options: SpeechRequest, seg_id: int | None = None) -> dic
         job.engine = engine
         job.voice = voice
         job.max_tempo = options.max_tempo or job.max_tempo
+        if new_version:
+            for item in items:
+                clear_audio(item)
+            with versions.new_version(job, items) as child:
+                jobs.submit(child, "synthesizing", lambda j: render(j, items, None))
+                return {"job_id": child.job_id}
         jobs.submit(job, "synthesizing", lambda j: render(j, items, seg_id))
         return {"job_id": job_id}
 
@@ -166,6 +198,11 @@ def start(job_id: str, options: SpeechRequest, seg_id: int | None = None) -> dic
 @router.post("/jobs/{job_id}/tts", status_code=202)
 def synthesize(job_id: str, options: SpeechRequest) -> dict[str, str]:
     return start(job_id, options)
+
+
+@router.post("/jobs/{job_id}/regenerate", status_code=202)
+def regenerate_project(job_id: str, options: RegenerateRequest | None = None) -> dict[str, str]:
+    return start(job_id, options or RegenerateRequest())
 
 
 @router.post("/jobs/{job_id}/segments/{seg_id}/tts", status_code=202)

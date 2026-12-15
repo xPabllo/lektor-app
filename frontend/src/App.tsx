@@ -1,5 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowRight, Save, Check, Download } from "lucide-react";
+import {
+  ArrowRight,
+  Save,
+  Check,
+  Download,
+  RotateCw,
+  CornerUpLeft,
+} from "lucide-react";
 import { api, json, time } from "./api/client";
 import { SoundField } from "./components/SoundField";
 import { Header, StudioStatus } from "./components/Header";
@@ -44,6 +51,9 @@ export default function App() {
     translated,
     done,
     open,
+    resume,
+    renamed,
+    regenerate,
     cancel,
     takeAudio,
     change,
@@ -51,6 +61,7 @@ export default function App() {
     setError,
     run,
     perform,
+    keepVoice,
   } = useProject();
   const [still, setStill] = useState(() => {
     try {
@@ -84,21 +95,36 @@ export default function App() {
     voice: "",
     max_tempo: 1.35,
   });
-  const keepVoice = useRef(false);
+  const {
+    job_id,
+    engine,
+    voice: selectedVoice,
+    max_tempo,
+    speaker_voices,
+    parent_id,
+  } = job || {};
   useEffect(() => {
-    if (job && !pending) {
+    if (job_id && !pending) {
       if (keepVoice.current) {
         keepVoice.current = false;
         return;
       }
       setVoice({
-        engine: job.engine || "edge-tts",
-        voice: job.voice || "",
-        max_tempo: job.max_tempo,
-        speaker_voices: job.speaker_voices,
+        engine: engine || "edge-tts",
+        voice: selectedVoice || "",
+        max_tempo: max_tempo ?? 1.35,
+        speaker_voices,
       });
     }
-  }, [job, pending]);
+  }, [
+    job_id,
+    engine,
+    selectedVoice,
+    max_tempo,
+    speaker_voices,
+    pending,
+    keepVoice,
+  ]);
   function translate() {
     if (
       translated &&
@@ -116,7 +142,16 @@ export default function App() {
     : titles[start ? 0 : step];
   return (
     <PlaybackLevel.Provider value={level}>
-      <Header still={still} setStill={toggleMotion}>
+      <Header
+        still={still}
+        setStill={toggleMotion}
+        historyProps={{
+          currentId: job_id,
+          disabled: running || saving,
+          onOpen: resume,
+          onRename: renamed,
+        }}
+      >
         <Steps
           step={activeStep}
           until={pending ? activeStep : until}
@@ -136,7 +171,22 @@ export default function App() {
               ) : (
                 job && (
                   <p className="metadata">
-                    <span>{job.filename}</span>
+                    <span title={job.filename}>
+                      {job.title || job.filename}
+                    </span>
+                    {parent_id && (
+                      <span>
+                        <button
+                          className="version"
+                          disabled={saving || running}
+                          aria-label={`Wersja ${job.version}. Otwórz wersję źródłową`}
+                          title="Otwórz wersję źródłową"
+                          onClick={() => resume(parent_id)}
+                        >
+                          <CornerUpLeft size={14} /> Wersja {job.version}
+                        </button>
+                      </span>
+                    )}
                     {job.duration > 0 && <span>{time(job.duration)}</span>}
                     {job.source_lang && (
                       <span>
@@ -149,10 +199,26 @@ export default function App() {
                 )
               )}
             </div>
-            {!running && !start && step === 5 && job?.video_id && (
-              <button className="secondary" onClick={() => go(4)}>
-                <Download size={17} /> Pobierz pliki
-              </button>
+            {!running && !start && step >= 4 && job?.stage === "done" && (
+              <div className="version-actions">
+                <button
+                  className="secondary"
+                  disabled={saving}
+                  title="Utwórz nową wersję z tym samym tekstem i głosem. Poprzednia pozostanie w historii."
+                  onClick={() => regenerate()}
+                >
+                  <RotateCw size={17} /> Wygeneruj ponownie
+                </button>
+                {step === 5 && job.video_id && (
+                  <button
+                    className="secondary"
+                    disabled={saving}
+                    onClick={() => go(4)}
+                  >
+                    <Download size={17} /> Pobierz pliki
+                  </button>
+                )}
+              </div>
             )}
             {!running && !start && step < 4 && (
               <button
@@ -249,16 +315,18 @@ export default function App() {
                         ),
                       ]}
                       xtts={!!health?.xtts}
-                      diarize={() => {
-                        keepVoice.current = true;
-                        run("/diarize", {});
-                      }}
+                      diarize={() => run("/diarize", {})}
                       lang={job.target_lang || "pl"}
                       settings={voice}
                       setSettings={setVoice}
                       disabled={saving}
                       onError={setError}
-                      generate={() => run("/tts", voice)}
+                      repeat={job.stage === "done" || !!job.engine}
+                      generate={() =>
+                        job.stage === "done"
+                          ? regenerate(voice)
+                          : run("/tts", voice)
+                      }
                     />
                   )}
 
@@ -288,12 +356,12 @@ export default function App() {
                     shorten={
                       health?.providers.includes("openai")
                         ? (id) =>
-                            perform(async (saved) => {
+                            perform(async (saved, savedBase) => {
                               const item = saved.find((s) => s.id === id)!;
                               const draft = await api<{
                                 translated_text: string;
                               }>(
-                                base + "/segments/" + id + "/shorten",
+                                savedBase + "/segments/" + id + "/shorten",
                                 json({}),
                               );
                               change({
@@ -324,9 +392,9 @@ export default function App() {
                           onClick={(e) => {
                             if (dirty) {
                               e.preventDefault();
-                              perform(() => {
+                              perform((_, savedBase) => {
                                 location.href =
-                                  "/api" + base + "/download/" + f;
+                                  "/api" + savedBase + "/download/" + f;
                               });
                             }
                           }}

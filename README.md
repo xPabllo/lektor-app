@@ -60,7 +60,7 @@ Film jest odtwarzany przez oficjalny odtwarzacz YouTube. Aplikacja nie pobiera o
 ### Plik audio
 
 1. Wybierz **Plik audio**. Przeciągnij nagranie, wybierz je z dysku lub wklej skopiowany plik skrótem Ctrl+V, jeśli przeglądarka obsługuje wklejanie plików. Obsługiwane formaty to MP3, WAV, M4A i OGG do 200 MB. Przycisk **Użyj przykładu** wczyta [demo.mp3](samples/demo.mp3) z około 21 sekundami angielskiej mowy. Uruchom transkrypcję z automatycznym językiem i modelem Small.
-2. Klikaj czasy, aby odsłuchać fragmenty. Popraw tekst i wybierz **Zapisz zmiany**. W drugim zdaniu próbki chodzi o łódź, czyli *boat*. Zachowaj adres z identyfikatorem po `#`, jeśli chcesz powrócić do projektu.
+2. Klikaj czasy, aby odsłuchać fragmenty. Popraw tekst i wybierz **Zapisz zmiany**. W drugim zdaniu próbki chodzi o łódź, czyli *boat*. Do projektu wrócisz przez **Historię** albo adres z identyfikatorem po `#`.
 3. Przejdź do tłumaczenia. Wybierz **Polski**, dostawcę **NLLB** i kliknij **Tłumacz**. Przy pierwszym użyciu model `facebook/nllb-200-distilled-600M` pobiera ponad 2 GB danych. Popraw przekład w prawej kolumnie.
 4. Przejdź do lektora. Wybierz **Piper** i głos **Gosia** lub **Darkman**. Odsłuchaj próbkę i wygeneruj ścieżkę. Alternatywnie użyj domyślnego Edge TTS z głosami Zofia i Marek. Maksymalne przyspieszenie domyślnie wynosi 1,35×.
 5. Odsłuchaj MP3 i pobierz pliki. Pomarańczowe ostrzeżenia oznaczają zbyt długie zdania. Wróć do kroku **Lektor**, skróć przekład i kliknij **Regeneruj** przy poprawionym zdaniu. Gdy poprawiasz kilka zdań, możesz wygenerować całość ponownie.
@@ -69,6 +69,18 @@ Film jest odtwarzany przez oficjalny odtwarzacz YouTube. Aplikacja nie pobiera o
 ![Korekta transkrypcji i polskiego przekładu](docs/translation.png)
 
 ![Ustawienia lektora w motywie ciemnym](docs/voice.png)
+
+## Historia i ponowne generowanie
+
+Otwórz **Historię** w prawym górnym rogu. Na małym ekranie służy do tego ikona zegara ze strzałką. Na liście znajdziesz projekty z plików audio i linków YouTube, w tym niedokończone zadania. Kliknij projekt, aby do niego wrócić. Ołówek zmienia nazwę wybranej wersji. Strzałka pobierania zapisuje gotowy plik `dub.mp3`.
+
+![Historia projektów z wyszukiwarką i filtrami](docs/history.png)
+
+- **Wygeneruj ponownie** w kroku **Pobierz** i nad odtwarzaczem tworzy nową wersję z tym samym głosem i tekstem. Ponowna synteza korzysta z zapisanego tłumaczenia. Pomija pobieranie napisów, transkrypcję i tłumaczenie. Przy identycznych ustawieniach obie wersje mogą brzmieć tak samo.
+- Aby porównać różne głosy, otwórz krok **Lektor**, wybierz inny głos lub tempo i kliknij **Wygeneruj ponownie**. Poprzedni plik zostanie w historii. Kliknij numer wersji obok tytułu, aby otworzyć projekt, z którego powstała.
+- Jeśli poprawisz tekst w gotowym projekcie, **Zapisz zmiany** utworzy osobną wersję. Po zmianie przekładu możesz odtworzyć brakujące zdania przyciskiem **Regeneruj** przy każdym z nich lub wygenerować całą ścieżkę. Do czasu ukończenia wersji roboczej kolejne poprawki zapisują się w niej. Przy przełączaniu projektów aplikacja zapisuje zmiany tekstu automatycznie.
+
+![Odsłuch i ponowne generowanie lektora](docs/regenerate.png)
 
 ## Funkcje dodatkowe
 
@@ -94,6 +106,8 @@ Plik `.env` jest opcjonalny. Aby zmienić ustawienia, skopiuj `.env.example` do 
 
 Whisper i NLLB używają pamięci podręcznej Hugging Face. Piper odkłada pobrane głosy w `data/models/piper`. Stan, teksty i wygenerowane nagrania pozostają lokalnie w `data/jobs/<job_id>/`. Przy wgraniu pliku katalog zawiera też oryginał i znormalizowany WAV. Przy wklejeniu linku backend używa identyfikatora filmu do odczytu publicznych napisów, a przeglądarka łączy się z YouTube podczas odtwarzania. Zatrzymaj serwer przed usunięciem niepotrzebnego katalogu zadania.
 
+Aplikacja automatycznie zakłada lokalną bazę SQLite w `data/history.sqlite3`. Baza przechowuje m.in. nazwy, daty, źródła, statusy i relacje między wersjami. Przy uruchomieniu aplikacja odczytuje także wcześniejsze projekty. Kopię zapasową zrób po zatrzymaniu serwera, zachowując razem plik bazy i katalog `data/jobs/`. Kolejne wersje zajmują miejsce na dysku. Pliki bazy i projekty są wykluczone z Git.
+
 DeepL i OpenAI przesyłają tekst do wybranego dostawcy i mogą naliczać opłaty. Edge TTS przesyła tekst do Microsoftu. Automatyczna ścieżka z linku używa lokalnego tłumaczenia i syntezy.
 
 ## Architektura
@@ -102,6 +116,7 @@ DeepL i OpenAI przesyłają tekst do wybranego dostawcy i mogą naliczać opłat
 flowchart TD
     UI[React + Vite] -->|HTTP /api| API[FastAPI + Uvicorn]
     UI -->|status co sekundę| API
+    API <-->|historia i nazwy wersji| DB[(SQLite)]
     API --> Q[Kolejka w jednym wątku]
     Q -->|plik audio| W[FFmpeg 16 kHz mono + faster-whisper]
     W --> FS[(data/jobs)]

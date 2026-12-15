@@ -40,6 +40,10 @@ export const languages = [
 ];
 export interface Job {
   job_id: string;
+  root_id: string | null;
+  parent_id: string | null;
+  version: number;
+  title?: string | null;
   video_id: string | null;
   automatic: boolean;
   filename: string;
@@ -55,6 +59,16 @@ export interface Job {
   voice: string | null;
   max_tempo: number;
   speaker_voices: Record<number, string>;
+}
+export type HistoryEntry = Job & {
+  created_at: string;
+  updated_at: string;
+  title: string | null;
+  has_audio: boolean;
+};
+export interface HistoryPage {
+  items: HistoryEntry[];
+  total: number;
 }
 export interface Segment {
   id: number;

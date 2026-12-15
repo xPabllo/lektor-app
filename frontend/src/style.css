@@ -405,6 +405,23 @@ h2 {
 .metadata span + span {
   flex: none;
 }
+.version {
+  display: inline-flex;
+  vertical-align: middle;
+  font-size: inherit;
+  gap: 5px;
+  color: var(--brand);
+}
+.version:enabled:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
 .metadata span + span::before {
   content: "";
   display: inline-block;
@@ -706,7 +723,7 @@ footer svg {
 .health .missing {
   background: var(--brand);
 }
-@media (max-width: 1090px) {
+@media (max-width: 1160px) {
   .top {
     min-height: 68px;
   }
@@ -757,6 +774,17 @@ footer svg {
   }
   .studio .title p {
     max-width: min(38vw, 340px);
+  }
+}
+@media (max-width: 930px) {
+  .workspace .title:has(.version-actions) {
+    padding-block: 26px;
+    flex-direction: column;
+    justify-content: center;
+    align-items: start;
+  }
+  .workspace .title > div {
+    max-width: 100%;
   }
 }
 @media (max-width: 700px) {
@@ -894,6 +922,14 @@ footer svg {
   }
 }
 @media (max-width: 425px) {
+  .version-actions {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .version-actions .secondary {
+    gap: 5px;
+    padding-inline: 8px;
+  }
   .current-step span {
     display: none;
   }
@@ -910,6 +946,17 @@ footer svg {
   }
   .tools {
     gap: 3px;
+  }
+}
+@media (max-width: 365px) {
+  .brand img {
+    display: none;
+  }
+  .metadata {
+    gap: 5px;
+  }
+  .metadata span + span::before {
+    margin-right: 5px;
   }
 }
 @media (max-height: 820px) and (min-width: 701px) {

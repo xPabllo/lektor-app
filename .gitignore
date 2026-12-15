@@ -2,6 +2,8 @@
 .venv/
 .cache/
 data/
+*.sqlite3
+*.sqlite3-*
 models/
 node_modules/
 dist/

@@ -1,0 +1,234 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  currentCue,
+  DubSyncEngine,
+  type Cue,
+  type SyncSettings,
+} from "./DubSyncEngine";
+
+function cue(id: number, start: number, end: number): Cue {
+  return {
+    id,
+    start,
+    end,
+    duration: end - start,
+    text: "Hello",
+    translated_text: "Cześć",
+    url: String(id),
+  };
+}
+
+const cues = [cue(1, 0.35, 3.35), cue(2, 5, 8), cue(3, 10, 12)];
+const defaults: SyncSettings = {
+  offset: 0,
+  originalVolume: 25,
+  dubVolume: 100,
+  ducking: false,
+};
+
+it("uses half-open time ranges and the newest active caption on overlaps", () => {
+  expect(currentCue([], 0)).toBeNull();
+  expect(currentCue(cues, -1)).toBeNull();
+  expect(currentCue(cues, 0.35)).toBe(cues[0]);
+  expect(currentCue(cues, 3.35)).toBeNull();
+  expect(currentCue(cues, 6)).toBe(cues[1]);
+  expect(currentCue(cues, 13)).toBeNull();
+  const overlap = [cue(1, 0, 3), cue(2, 1, 2)];
+  expect(currentCue(overlap, 1.5)).toBe(overlap[1]);
+  expect(currentCue(overlap, 2)).toBe(overlap[0]);
+});
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.setSystemTime(0);
+});
+afterEach(() => vi.useRealTimers());
+
+const clock = () => Date.now() / 1000;
+const advance = (ms: number) => vi.advanceTimersByTime(ms);
+
+function fakeSource() {
+  return {
+    buffer: null as AudioBuffer | null,
+    playbackRate: { value: 1 },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+    start: vi.fn<(when: number, offset: number) => void>(),
+    stop: vi.fn(),
+    onended: null as (() => void) | null,
+  };
+}
+
+function setup(settings = defaults) {
+  let state = 2;
+  let rate = 1;
+  let position = 0;
+  let anchor = clock();
+  const player = {
+    getCurrentTime: () =>
+      position + (state === 1 ? (clock() - anchor) * rate : 0),
+    getPlayerState: () => state,
+    getPlaybackRate: () => rate,
+    setVolume: vi.fn(),
+  };
+  const sources: ReturnType<typeof fakeSource>[] = [];
+  const gain = {
+    gain: { value: 1, setTargetAtTime: vi.fn() },
+    connect: vi.fn(),
+    disconnect: vi.fn(),
+  };
+  const audio = {
+    get currentTime() {
+      return clock();
+    },
+    destination: {},
+    createGain: () => gain,
+    createBufferSource: () => {
+      const source = fakeSource();
+      sources.push(source);
+      return source;
+    },
+  };
+  const buffers = new Map(
+    cues.map((item) => [item.id, { duration: item.duration } as AudioBuffer]),
+  );
+  const caption = vi.fn();
+  const engine = new DubSyncEngine(
+    player,
+    audio as unknown as AudioContext,
+    cues,
+    buffers,
+    settings,
+    caption,
+  );
+  function seek(t: number) {
+    anchor = clock();
+    position = t;
+  }
+  function changeState(next: number) {
+    seek(player.getCurrentTime());
+    state = next;
+    engine.setState(state);
+  }
+  function speed(next: number) {
+    seek(player.getCurrentTime());
+    rate = next;
+  }
+  function assertSynced(item: Cue, actionTime: number) {
+    const source = sources.at(-1)!;
+    expect(source.buffer).toBe(buffers.get(item.id));
+    const [when, offset] = source.start.mock.calls[0];
+    expect(when - actionTime).toBeGreaterThanOrEqual(0);
+    expect(when - actionTime).toBeLessThan(0.15);
+    const spokenTime =
+      item.start + offset + (clock() - when) * source.playbackRate.value;
+    expect(Math.abs(spokenTime - player.getCurrentTime())).toBeLessThan(0.001);
+  }
+  return {
+    engine,
+    player,
+    gain,
+    sources,
+    caption,
+    seek,
+    changeState,
+    speed,
+    assertSynced,
+  };
+}
+
+it("plans a precise future start, cancels it on pause and never plays the same cue twice", () => {
+  const { engine, player, sources, changeState } = setup();
+  expect(player.setVolume).toHaveBeenLastCalledWith(25);
+  changeState(1);
+  advance(161);
+  expect(sources[0].start).toHaveBeenCalledWith(0.35, 0);
+  changeState(2);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  advance(700);
+  changeState(1);
+  expect(sources[1].start.mock.calls[0][0]).toBeCloseTo(1.05);
+  advance(1000);
+  expect(sources).toHaveLength(2);
+  sources[1].onended?.();
+  expect(sources[1].disconnect).toHaveBeenCalledOnce();
+  engine.destroy();
+  expect(sources[1].stop).not.toHaveBeenCalled();
+});
+
+it("resumes inside a line after pause and buffering, then tracks both seek directions within 150 ms", () => {
+  const { engine, sources, caption, seek, changeState, assertSynced } = setup();
+  changeState(1);
+  advance(913);
+  for (const state of [2, 3]) {
+    changeState(state);
+    expect(sources.at(-1)!.stop).toHaveBeenCalledOnce();
+    advance(410);
+    changeState(1);
+    assertSynced(cues[0], clock());
+    advance(100);
+  }
+  for (const [t, cue] of [
+    [5.6, cues[1]],
+    [1.1, cues[0]],
+  ] as const) {
+    const old = sources.at(-1)!;
+    const actionTime = clock();
+    seek(t);
+    advance(80);
+    expect(old.stop).toHaveBeenCalledOnce();
+    expect(caption.mock.lastCall?.[0]).toBe(cue);
+    assertSynced(cue, actionTime);
+  }
+  changeState(0);
+  expect(sources.at(-1)!.stop).toHaveBeenCalledOnce();
+  engine.destroy();
+});
+
+it("handles playback speed and offsets without restarting sources on volume changes", () => {
+  const { engine, player, sources, gain, changeState, speed, assertSynced } =
+    setup();
+  changeState(1);
+  advance(731);
+  speed(2);
+  advance(80);
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  expect(sources[1].playbackRate.value).toBe(2);
+  assertSynced(cues[0], 0.731);
+  engine.update({ ...defaults, originalVolume: 40, dubVolume: 60 });
+  expect(gain.gain.setTargetAtTime).toHaveBeenCalledWith(0.6, clock(), 0.015);
+  expect(player.setVolume).toHaveBeenLastCalledWith(40);
+  expect(sources).toHaveLength(2);
+  engine.update({ ...defaults, offset: 0.5 });
+  expect(sources[1].stop).toHaveBeenCalledOnce();
+  expect(sources[2].start.mock.calls[0][1]).toBeCloseTo(
+    player.getCurrentTime() + 0.5 - 0.35,
+  );
+  engine.update({ ...defaults, offset: -1 });
+  expect(sources[3].start.mock.calls[0][0]).toBeCloseTo(
+    clock() + (1.35 - player.getCurrentTime()) / 2,
+  );
+  engine.destroy();
+});
+
+it("ducks gradually during speech and restores volume and releases timers on teardown", () => {
+  const { engine, player, sources, gain, changeState } = setup({
+    ...defaults,
+    ducking: true,
+  });
+  changeState(1);
+  expect(player.setVolume).toHaveBeenLastCalledWith(80);
+  advance(410);
+  expect(player.setVolume.mock.lastCall?.[0]).toBeGreaterThan(25);
+  expect(player.setVolume.mock.lastCall?.[0]).toBeLessThan(80);
+  advance(240);
+  expect(player.setVolume).toHaveBeenLastCalledWith(25);
+  advance(3100);
+  expect(player.setVolume).toHaveBeenLastCalledWith(80);
+  engine.destroy();
+  engine.destroy();
+  expect(vi.getTimerCount()).toBe(0);
+  expect(gain.disconnect).toHaveBeenCalledOnce();
+  expect(sources[0].stop).toHaveBeenCalledOnce();
+  expect(player.setVolume).toHaveBeenLastCalledWith(100);
+});

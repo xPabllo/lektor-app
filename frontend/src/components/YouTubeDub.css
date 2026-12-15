@@ -1,0 +1,128 @@
+.youtube form {
+  display: flex;
+  align-items: end;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+.youtube form label {
+  flex: 1;
+}
+.youtube .hint {
+  margin-bottom: 0;
+}
+.cinema {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 260px;
+  gap: 26px;
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+.player,
+.player iframe {
+  width: 100%;
+  aspect-ratio: 16/9;
+  min-height: 200px;
+  height: auto;
+  display: block;
+  background: #101018;
+  border: 0;
+  border-radius: 12px;
+}
+.caption {
+  text-align: center;
+  padding: 22px 4px 0;
+  min-height: 100px;
+  overflow-wrap: anywhere;
+}
+.caption p {
+  font-size: 19px;
+  font-weight: 750;
+  line-height: 1.55;
+}
+.caption small,
+.caption.muted,
+.controls small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  margin-top: 6px;
+}
+.caption .sung {
+  color: var(--accent);
+}
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  font-size: 14px;
+}
+.controls label {
+  display: block;
+  font-weight: 700;
+}
+.controls output {
+  float: right;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.controls .link {
+  margin-top: -10px;
+  justify-content: flex-start;
+  font-size: 13px;
+}
+.controls input[type="range"] {
+  display: block;
+  margin: 10px 0 0;
+}
+.controls small {
+  margin-top: -13px;
+  font-size: 13px;
+}
+.controls .duck {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.duck input {
+  appearance: none;
+  flex: none;
+  border-radius: 18px;
+  background: var(--muted);
+  width: 38px;
+  height: 22px;
+  padding: 3px;
+  cursor: pointer;
+  margin: 0;
+}
+.duck input:checked {
+  background: #6142e8;
+}
+.duck input::after {
+  display: block;
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: white;
+}
+.duck input:checked::after {
+  transform: translateX(16px);
+}
+@media (max-width: 850px) {
+  .cinema {
+    grid-template-columns: 1fr;
+  }
+  .caption {
+    min-height: 52px;
+  }
+  .controls {
+    gap: 16px;
+  }
+}
+@media (max-width: 620px) {
+  .youtube form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -27,3 +27,10 @@
 - Dopuszczamy do pół sekundy nakładania. Dalszy nadmiar przesuwa przyszłe fragmenty, a przerwy pochłaniają opóźnienie. Oryginalne czasy są niezmienne. Manifest i MP3 używają wyliczonych czasów odtwarzania.
 - Miks powstaje w blokach po 30 sekund, żeby ograniczyć kopiowanie długiej ścieżki. FFmpeg normalizuje głośność do poziomu docelowego −16 LUFS. Końcówka może zostać przedłużona o maksymalnie 0,9 s. Nadmiar jest oznaczony ostrzeżeniem.
 - Robocze pliki syntezy pozostają w katalogu tymczasowym do zakończenia miksu. Regeneracja pobiera z silnika tylko zmieniony fragment i ponownie oblicza harmonogram całości.
+
+## 4. Synchronizacja z YouTube
+
+- Przeglądarka osadza film przez oficjalne IFrame Player API. Serwer nie przyjmuje linku do filmu. Źródłem transkrypcji jest osobny plik audio użytkownika.
+- Po kliknięciu „Włącz lektora” powstaje AudioContext. Cztery równoległe zadania dekodują cały manifest do AudioBuffer. Dzięki temu przewijanie nie wymaga następnego pobrania. Kosztem jest zużycie pamięci przy długich filmach.
+- Zegar YouTube steruje czasem nagrania. Co 80 ms planujemy na zegarze Web Audio starty z wyprzedzeniem 250 ms. Kursor zastępuje zbiór odtworzonych zdań. Pauza, buforowanie, zmiana szybkości lub skok o ponad 0,75 s resetują aktywne źródła. Powrót w środek zdania wykorzystuje przesunięcie wewnątrz bufora.
+- Dodatnie przesunięcie przyspiesza lektora względem filmu. Wartość jest zapamiętywana osobno dla każdego identyfikatora YouTube. Płynne ściszanie reguluje głośność filmu, GainNode reguluje głos. Słowa tłumaczenia są podświetlane proporcjonalnie do czasu zdania, bo silniki mowy nie udostępniają jednolitych czasów słów.

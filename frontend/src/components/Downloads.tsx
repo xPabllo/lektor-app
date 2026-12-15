@@ -1,4 +1,4 @@
-import { Download, FileMusic, FileText, Captions } from "lucide-react";
+import { Youtube, Download, FileMusic, FileText, Captions } from "lucide-react";
 import type { Segment } from "../api/client";
 
 const outputs = [
@@ -44,6 +44,10 @@ export function Downloads({
       <div className="actions">
         <button className="secondary" onClick={() => go(3)}>
           Wróć do lektora
+        </button>
+        <button className="primary" onClick={() => go(5)}>
+          <Youtube size={20} />
+          Lektor do YouTube
         </button>
       </div>
     </section>

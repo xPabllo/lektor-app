@@ -7,6 +7,7 @@ import { Uploader } from "./components/Uploader";
 import { LanguagePicker } from "./components/LanguagePicker";
 import { SegmentTable } from "./components/SegmentTable";
 import { VoicePicker, type VoiceSettings } from "./components/VoicePicker";
+import { YouTubeDub } from "./components/YouTubeDub";
 import { Downloads } from "./components/Downloads";
 import { useProject } from "./useProject";
 
@@ -130,7 +131,9 @@ export default function App() {
                 </button>
               )}
             </div>
-            {step === 4 ? (
+            {step === 5 ? (
+              <YouTubeDub base={base} />
+            ) : step === 4 ? (
               <Downloads base={base} items={items} go={go} />
             ) : (
               <div className="panel">
